@@ -108,7 +108,7 @@ val OktoLightPalette = Palette(
 data class NoteColors(val bg: Color, val fg: Color, val muted: Color, val border: Color)
 
 /** Оттенки меток заметок: зелёный, розовый, сиреневый, персиковый, жёлтый, голубой. */
-val NoteHues = listOf(150f, 340f, 255f, 22f, 46f, 205f)
+val NoteHues = listOf(147f, 337f, 259f, 25f, 48f, 205f)
 
 @Immutable
 class AppTheme(val c: Palette) {
@@ -118,7 +118,7 @@ class AppTheme(val c: Palette) {
 
     /** Цвет метки (кружок в выборе цвета). 0 — без метки. */
     fun tag(i: Int): Color =
-        if (i <= 0 || i > NoteHues.size) c.surface else hsl(NoteHues[i - 1], 0.75f, if (okto || c.dark) 0.62f else 0.80f)
+        NoteHues.getOrNull(i - 1)?.let { hsl(it, 0.82f, if (c.dark) 0.68f else 0.55f) } ?: c.surface
 
     fun note(i: Int): NoteColors {
         if (i <= 0 || i > NoteHues.size) {
@@ -127,8 +127,11 @@ class AppTheme(val c: Palette) {
         val h = NoteHues[i - 1]
         return when {
             okto -> {
-                val t = tag(i)
-                NoteColors(lerp(c.surface, t, 0.16f), c.onBg, c.muted, t.copy(alpha = 0.35f))
+                if (c.dark) {
+                    NoteColors(hsl(h, 0.48f, 0.17f), c.onBg, lerp(c.muted, c.onBg, 0.30f), hsl(h, 0.46f, 0.34f))
+                } else {
+                    NoteColors(hsl(h, 0.93f, 0.93f), c.onBg, c.muted, hsl(h, 0.78f, 0.83f))
+                }
             }
             c.dark -> NoteColors(hsl(h, 0.30f, 0.22f), hsl(h, 0.70f, 0.90f), hsl(h, 0.35f, 0.74f), Color.Transparent)
             else -> NoteColors(hsl(h, 0.75f, 0.90f), hsl(h, 0.55f, 0.16f), hsl(h, 0.30f, 0.34f), Color.Transparent)

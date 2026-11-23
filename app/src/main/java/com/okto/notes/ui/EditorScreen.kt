@@ -17,11 +17,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -31,6 +32,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,11 +50,18 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.okto.notes.OktoViewModel
@@ -78,6 +90,7 @@ fun EditorScreen(entry: Entry, vm: OktoViewModel) {
     val t = T
     val c = t.c
     val isDiary = entry.type == EntryType.DIARY
+    val compact = t.okto
     val nc = if (isDiary || t.okto) NoteColors(c.bg, c.onBg, c.muted, Color.Transparent) else t.note(entry.color).let { if (entry.color == 0) it.copy(bg = c.bg) else it }
     val bg by animateColorAsState(nc.bg, label = "bg")
     val chipBg = if (!t.okto && !isDiary && entry.color != 0) nc.fg.copy(alpha = 0.08f) else null
@@ -104,11 +117,11 @@ fun EditorScreen(entry: Entry, vm: OktoViewModel) {
             .fillMaxSize()
             .background(bg)
             .statusBarsPadding()
-            .navigationBarsPadding()
             .imePadding(),
     ) {
-        // Верхняя панель
-        Row(
+        if (compact) {
+            OktoEditorHeader(entry, isDiary, vm)
+        } else Row(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 10.dp),
@@ -116,23 +129,16 @@ fun EditorScreen(entry: Entry, vm: OktoViewModel) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             IconBtn(Icons.AutoMirrored.Filled.ArrowBack, S.back, vm::closeEditor, bg = chipBg, tint = nc.fg)
-            if (t.okto) {
-                Text(
-                    "${if (isDiary) S.diaryCaps else S.noteCaps} · ${entry.date.ddMM()}",
-                    fontFamily = JbMono, fontSize = 12.sp, letterSpacing = 1.6.sp, color = c.muted,
-                    modifier = Modifier.padding(start = 6.dp),
-                )
-            }
             Spacer(Modifier.weight(1f))
             if (!isDiary) {
                 IconBtn(
                     Icons.Filled.Star, S.favorites, { vm.edit { it.copy(pinned = !it.pinned) } },
                     bg = chipBg,
-                    tint = if (entry.pinned) (if (t.okto || entry.color == 0) c.primary else nc.fg) else nc.fg.copy(alpha = 0.35f),
+                    tint = if (entry.pinned) (if (entry.color == 0) c.primary else nc.fg) else nc.fg.copy(alpha = 0.35f),
                 )
             }
-            IconBtn(Icons.Filled.Delete, S.delete, { vm.delete(entry) }, bg = chipBg, tint = if (t.okto) c.danger else nc.fg)
-            Btn(S.done, vm::closeEditor, primary = true, height = if (t.okto) 46.dp else 48.dp)
+            IconBtn(Icons.Filled.Delete, S.delete, { vm.delete(entry) }, bg = chipBg, tint = nc.fg)
+            Btn(S.done, vm::closeEditor, primary = true)
         }
 
         Column(
@@ -142,32 +148,20 @@ fun EditorScreen(entry: Entry, vm: OktoViewModel) {
                 .padding(horizontal = if (t.okto) 16.dp else 24.dp),
         ) {
             if (isDiary) {
-                if (t.okto) {
-                    Well(Modifier.fillMaxWidth()) {
-                        WellLabel(S.mood, if (entry.mood >= 0) S.moods[entry.mood] else "—")
-                        Spacer(Modifier.height(10.dp))
-                        MoodCells(entry.mood) { m -> vm.edit { it.copy(mood = if (it.mood == m) -1 else m) } }
-                    }
-                    Spacer(Modifier.height(18.dp))
+                val selectMood = { mood: Int -> vm.edit { it.copy(mood = if (it.mood == mood) -1 else mood) } }
+                if (compact) {
+                    DiaryEditorMood(entry.mood, selectMood)
+                    Spacer(Modifier.height(10.dp))
                 } else {
                     Text(entry.date.weekday(), fontFamily = Nunito, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = c.primary)
                     Text(entry.date.dayMonth(), style = t.h1)
                     Spacer(Modifier.height(14.dp))
-                    TonalMoodPicker(entry.mood) { m -> vm.edit { it.copy(mood = if (it.mood == m) -1 else m) } }
+                    TonalMoodPicker(entry.mood, selectMood)
                     Spacer(Modifier.height(18.dp))
                 }
-            } else {
-                if (t.okto) {
-                    Well(Modifier.fillMaxWidth()) {
-                        WellLabel(S.tag)
-                        Spacer(Modifier.height(10.dp))
-                        TagPicker(entry.color) { i -> vm.edit { it.copy(color = i) } }
-                    }
-                    Spacer(Modifier.height(18.dp))
-                } else {
-                    TagPicker(entry.color) { i -> vm.edit { it.copy(color = i) } }
-                    Spacer(Modifier.height(16.dp))
-                }
+            } else if (!compact) {
+                TagPicker(entry.color) { i -> vm.edit { it.copy(color = i) } }
+                Spacer(Modifier.height(16.dp))
             }
 
             val titleStyle = if (t.okto) {
@@ -187,7 +181,7 @@ fun EditorScreen(entry: Entry, vm: OktoViewModel) {
                 style = titleStyle, placeholderColor = nc.muted, cursor = c.primary,
                 modifier = Modifier.focusRequester(titleFocus),
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(if (compact) 6.dp else 12.dp))
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -215,33 +209,172 @@ fun EditorScreen(entry: Entry, vm: OktoViewModel) {
         // Статус и панель вставки
         val words = (entry.title + " " + body.text).split(Regex("\\s+")).count { it.isNotBlank() }
         val saved = Instant.ofEpochMilli(entry.updatedAt).atZone(ZoneId.systemDefault()).toLocalDateTime().hhmm()
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-                val st = if (t.okto) TextStyle(fontFamily = JbMono, fontSize = 11.sp, letterSpacing = 1.sp) else TextStyle(fontFamily = Nunito, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text(t.cap(S.saved(saved)), style = st, color = nc.muted, modifier = Modifier.weight(1f))
-                Text(if (t.okto) S.wordsCaps(words) else S.words(words), style = st, color = nc.muted)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ToolKey(S.toolList, Modifier.weight(1f), chipBg) { setBody(body.insertLine("• ")) }
-                ToolKey(S.toolTask, Modifier.weight(1f), chipBg) { setBody(body.insertLine("☐ ")) }
-                ToolKey(S.toolTime, Modifier.weight(1f), chipBg) { setBody(body.insert(LocalDateTime.now().hhmm() + " ")) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ToolKey(S.toolPhoto, Modifier.weight(1f), chipBg) {
-                    pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        val insertList = { setBody(body.insertLine("• ")) }
+        val insertTask = { setBody(body.insertLine("☐ ")) }
+        val insertTime = { setBody(body.insert(LocalDateTime.now().hhmm() + " ")) }
+        val attachPhoto = { pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+        val attachFile = { pickFiles.launch(arrayOf("*/*")) }
+        val toolbarGap = if (compact) 4.dp else 10.dp
+        Column(
+            Modifier.padding(horizontal = 16.dp, vertical = toolbarGap),
+            verticalArrangement = Arrangement.spacedBy(toolbarGap),
+        ) {
+            if (!compact || !entry.isBlank) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                    val st = if (t.okto) TextStyle(fontFamily = JbMono, fontSize = 11.sp, letterSpacing = 1.sp) else TextStyle(fontFamily = Nunito, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(t.cap(S.saved(saved)), style = st, color = nc.muted, modifier = Modifier.weight(1f))
+                    Text(t.cap(S.words(words)), style = st, color = nc.muted)
                 }
-                ToolKey(S.toolFile, Modifier.weight(1f), chipBg) { pickFiles.launch(arrayOf("*/*")) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 8.dp)) {
+                ToolKey(S.toolList, Modifier.weight(1f), chipBg, compact, insertList)
+                ToolKey(S.toolTask, Modifier.weight(1f), chipBg, compact, insertTask)
+                ToolKey(S.toolTime, Modifier.weight(1f), chipBg, compact, insertTime)
+                if (compact) {
+                    ToolKey(S.toolPhoto, Modifier.weight(1f), chipBg, compact, attachPhoto)
+                    ToolKey(S.toolFile, Modifier.weight(1f), chipBg, compact, attachFile)
+                }
+            }
+            if (!compact) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ToolKey(S.toolPhoto, Modifier.weight(1f), chipBg, onClick = attachPhoto)
+                    ToolKey(S.toolFile, Modifier.weight(1f), chipBg, onClick = attachFile)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ToolKey(label: String, modifier: Modifier, bg: Color?, onClick: () -> Unit) {
+private fun OktoEditorHeader(entry: Entry, isDiary: Boolean, vm: OktoViewModel) {
+    val c = C
+    val s = S
+    Row(
+        Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = vm::closeEditor) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, s.back, tint = c.onBg)
+        }
+        if (isDiary) {
+            Column(Modifier.weight(1f).padding(end = 4.dp)) {
+                Text(entry.date.weekday(), style = T.caption, color = c.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    entry.date.dayMonth(), style = T.cardTitle, color = c.onBg,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+        } else {
+            Text(
+                entry.date.ddMM(),
+                fontFamily = JbMono, fontSize = 12.sp, color = c.muted,
+                modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            OktoNoteTags(entry, vm)
+            IconButton(onClick = { vm.edit { it.copy(pinned = !it.pinned) } }, modifier = Modifier.semantics { selected = entry.pinned }) {
+                Icon(Icons.Filled.Star, s.favorites, tint = if (entry.pinned) c.primary else c.muted)
+            }
+        }
+        IconButton(onClick = { vm.delete(entry) }) {
+            Icon(Icons.Filled.Delete, s.delete, tint = c.danger, modifier = Modifier.size(20.dp))
+        }
+        Btn(s.done, vm::closeEditor, modifier = Modifier.padding(start = 4.dp), primary = true, height = 40.dp)
+    }
+}
+
+@Composable
+private fun OktoNoteTags(entry: Entry, vm: OktoViewModel) {
     val t = T
     val c = t.c
-    if (t.okto) {
-        KeySurface(onClick, modifier.height(46.dp)) { Text(label.uppercase(), style = t.keyLabel, color = c.keyInk) }
+    val s = S
+    var showTags by remember(entry.id) { mutableStateOf(false) }
+    Box {
+        val tagDescription = "${s.tag}: ${s.tagColors.getOrElse(entry.color) { s.tagColors.first() }}"
+        IconButton(onClick = { showTags = true }, modifier = Modifier.semantics { contentDescription = tagDescription }) {
+            OktoTagDot(entry.color)
+        }
+        DropdownMenu(expanded = showTags, onDismissRequest = { showTags = false }, containerColor = c.bg) {
+            s.tagColors.forEachIndexed { color, name ->
+                DropdownMenuItem(
+                    text = { Text(name, style = t.bodyText, color = c.onBg) },
+                    leadingIcon = { OktoTagDot(color) },
+                    modifier = Modifier.semantics { selected = color == entry.color },
+                    onClick = {
+                        showTags = false
+                        if (color != entry.color) vm.edit { it.copy(color = color) }
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiaryEditorMood(mood: Int, onSelect: (Int) -> Unit) {
+    val t = T
+    val c = t.c
+    val s = S
+    val shape = RoundedCornerShape(7.dp)
+    Row(
+        Modifier.fillMaxWidth().selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(2.5f).padding(end = 4.dp)) {
+            Text(s.mood, style = t.caption, color = c.muted)
+            s.moods.getOrNull(mood)?.let { Text(it, style = t.bodyText, color = c.onBg) }
+        }
+        s.moods.forEachIndexed { index, label ->
+            val active = index == mood
+            Box(
+                Modifier.weight(1f).heightIn(min = 48.dp).clip(shape)
+                    .selectable(active, role = Role.RadioButton) { onSelect(index) }
+                    .semantics { contentDescription = label },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    (index + 1).toString(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(if (active) c.primary else c.onBg.copy(alpha = 0.055f), shape)
+                        .border(1.dp, c.onBg.copy(alpha = 0.08f), shape)
+                        .padding(vertical = 5.dp)
+                        .clearAndSetSemantics {},
+                    style = t.keyLabel,
+                    textAlign = TextAlign.Center,
+                    color = if (active) c.onPrimary else c.keyInk,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun OktoTagDot(color: Int) {
+    val t = T
+    val c = t.c
+    Box(
+        Modifier.size(17.dp)
+            .background(if (color == 0) c.wellGhost else t.tag(color), CircleShape)
+            .border(1.dp, c.outline, CircleShape),
+    )
+}
+
+@Composable
+private fun ToolKey(label: String, modifier: Modifier, bg: Color?, compact: Boolean = false, onClick: () -> Unit) {
+    val t = T
+    val c = t.c
+    if (compact) {
+        Box(
+            modifier.height(48.dp).clip(RoundedCornerShape(7.dp)).clickable(role = Role.Button, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                label.uppercase(), style = t.keyLabel.copy(fontSize = 11.sp, letterSpacing = 0.4.sp),
+                color = c.keyInk, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 3.dp),
+            )
+        }
     } else {
         Box(
             modifier

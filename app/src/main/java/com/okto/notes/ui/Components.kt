@@ -1,5 +1,6 @@
 package com.okto.notes.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -36,7 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -53,6 +54,8 @@ import com.okto.notes.Tab
 import java.time.LocalDateTime
 
 private val KeyShape = RoundedCornerShape(10.dp)
+internal const val OktoWordmark = "okto notes"
+internal val OktoNotesWordmarkStyle = TextStyle(fontFamily = JbMono, fontWeight = FontWeight.Bold, fontSize = 20.sp)
 
 /** Объёмная клавиша Okto: тёмная кромка снизу и тонкий блик сверху. pressed — «вдавленная» (активная вкладка). */
 @Composable
@@ -154,11 +157,11 @@ fun IconBtn(
 }
 
 @Composable
-fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
+fun Chip(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val t = T
     val c = t.c
     if (t.okto) {
-        KeySurface(onClick, Modifier.height(36.dp), bg = if (selected) c.primary else c.key) {
+        KeySurface(onClick, modifier.height(36.dp), bg = if (selected) c.primary else c.key) {
             Text(
                 text.uppercase(), style = t.keyLabel, color = if (selected) c.onPrimary else c.keyInk,
                 modifier = Modifier.padding(horizontal = 14.dp),
@@ -167,7 +170,7 @@ fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
     } else {
         val shape = RoundedCornerShape(12.dp)
         Row(
-            Modifier
+            modifier
                 .height(36.dp)
                 .clip(shape)
                 .then(if (selected) Modifier.background(c.container) else Modifier.border(1.dp, c.outline, shape))
@@ -236,7 +239,13 @@ fun BigDigits(value: String, size: TextUnit = 44.sp) {
 }
 
 @Composable
-fun SearchField(value: String, onValueChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
+fun SearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    inputModifier: Modifier = Modifier,
+) {
     val t = T
     val c = t.c
     val shape = if (t.okto) RoundedCornerShape(10.dp) else RoundedCornerShape(28.dp)
@@ -260,7 +269,7 @@ fun SearchField(value: String, onValueChange: (String) -> Unit, placeholder: Str
                 singleLine = true,
                 textStyle = st,
                 cursorBrush = SolidColor(c.primary),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = inputModifier.fillMaxWidth(),
             )
         }
         if (value.isNotEmpty()) {
@@ -277,19 +286,17 @@ fun SearchField(value: String, onValueChange: (String) -> Unit, placeholder: Str
 
 /** Шапка Okto: точка, логотип, кнопка настроек. */
 @Composable
-fun OktoHeader(onSettings: () -> Unit) {
+fun OktoHeader(searchAction: @Composable () -> Unit = {}, onSettings: () -> Unit) {
     val c = C
     Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier
-                .size(12.dp)
-                .clip(CircleShape)
-                .background(c.key)
-                .border(1.dp, c.outline, CircleShape),
-        )
-        Spacer(Modifier.width(10.dp))
-        Text("okto notes", fontFamily = JbMono, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = c.onBg)
-        Spacer(Modifier.weight(1f))
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                OktoWordmark, color = c.onBg,
+                style = OktoNotesWordmarkStyle,
+                modifier = Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            searchAction()
+        }
         Box(
             Modifier
                 .size(44.dp)
@@ -306,21 +313,23 @@ fun NavBar(tab: Tab, onTab: (Tab) -> Unit, onAdd: () -> Unit, modifier: Modifier
     val t = T
     val c = t.c
     if (t.okto) {
-        Row(
+        Surface(
             modifier
                 .fillMaxWidth()
-                .background(c.bg)
-                .drawBehind { drawLine(c.outline, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx()) }
-                .navigationBarsPadding()
-                .padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(start = 10.dp, end = 10.dp, bottom = 4.dp),
+            shape = RoundedCornerShape(18.dp),
+            color = c.bg,
+            border = BorderStroke(1.dp, c.outline),
+            shadowElevation = 6.dp,
         ) {
-            OktoNavKey(S.notes, Icons.AutoMirrored.Filled.List, tab == Tab.NOTES, Modifier.weight(1f)) { onTab(Tab.NOTES) }
-            OktoNavKey(S.diary, Icons.Filled.DateRange, tab == Tab.DIARY, Modifier.weight(1f)) { onTab(Tab.DIARY) }
-            KeySurface(onAdd, Modifier.weight(2f).height(62.dp), bg = c.primary) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Filled.Add, null, tint = c.onPrimary, modifier = Modifier.size(22.dp))
-                    Text((if (tab == Tab.NOTES) S.newNote else S.newEntry).uppercase(), style = t.keyLabel.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold), color = c.onPrimary)
+            Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OktoNavKey(S.notes, Icons.AutoMirrored.Filled.List, tab == Tab.NOTES, Modifier.weight(1f)) { onTab(Tab.NOTES) }
+                OktoNavKey(S.diary, Icons.Filled.DateRange, tab == Tab.DIARY, Modifier.weight(1f)) { onTab(Tab.DIARY) }
+                KeySurface(onAdd, Modifier.weight(2f).height(52.dp), bg = c.primary) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(Icons.Filled.Add, null, tint = c.onPrimary, modifier = Modifier.size(22.dp))
+                        Text((if (tab == Tab.NOTES) S.newNote else S.newEntry).uppercase(), style = t.keyLabel.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold), color = c.onPrimary)
+                    }
                 }
             }
         }
@@ -329,7 +338,6 @@ fun NavBar(tab: Tab, onTab: (Tab) -> Unit, onAdd: () -> Unit, modifier: Modifier
             modifier
                 .fillMaxWidth()
                 .background(androidx.compose.ui.graphics.lerp(c.bg, c.primary, 0.05f))
-                .navigationBarsPadding()
                 .height(80.dp),
             horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically,
@@ -344,7 +352,7 @@ fun NavBar(tab: Tab, onTab: (Tab) -> Unit, onAdd: () -> Unit, modifier: Modifier
 private fun OktoNavKey(label: String, icon: ImageVector, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val t = T
     val c = t.c
-    KeySurface(onClick, modifier.height(62.dp), bg = if (selected) c.surface else c.key, pressed = selected) {
+    KeySurface(onClick, modifier.height(52.dp), bg = if (selected) c.surface else c.key, pressed = selected) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(icon, null, tint = if (selected) c.onBg else c.muted, modifier = Modifier.size(20.dp))
             Text(

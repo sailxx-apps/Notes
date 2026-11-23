@@ -9,6 +9,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.ViewModelProvider
 import com.okto.notes.data.ThemeMode
 import com.okto.notes.ui.App
@@ -30,7 +32,7 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.DARK -> true
             }
             val theme = remember(dark) { buildTheme(dark) }
-            // Иконки статус-бара: светлые на тёмной теме, тёмные на светлой.
+            // Системные значки контрастируют с выбранной темой приложения.
             LaunchedEffect(theme.c.dark) {
                 val style = if (theme.c.dark) {
                     SystemBarStyle.dark(Color.TRANSPARENT)
@@ -38,6 +40,8 @@ class MainActivity : ComponentActivity() {
                     SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
                 }
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                WindowCompat.getInsetsController(window, window.decorView)
+                    .show(WindowInsetsCompat.Type.navigationBars())
             }
             OktoTheme(theme, stringsFor(vm.settings.lang)) { App(vm) }
         }

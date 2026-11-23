@@ -67,6 +67,7 @@ abstract class Strings {
     abstract val done: String
     abstract val mood: String
     abstract val tag: String
+    abstract val tagColors: List<String>
     abstract val dayTitle: String
     abstract val title: String
     abstract val diaryHint: String
@@ -167,6 +168,7 @@ object RuStrings : Strings() {
     override val done = "Готово"
     override val mood = "Настроение"
     override val tag = "Метка"
+    override val tagColors = listOf("Без метки", "Зелёная", "Розовая", "Фиолетовая", "Оранжевая", "Жёлтая", "Голубая")
     override val dayTitle = "Заголовок дня"
     override val title = "Заголовок"
     override val diaryHint = "Что сегодня произошло? О чём думаешь?"
@@ -277,6 +279,7 @@ object EnStrings : Strings() {
     override val done = "Done"
     override val mood = "Mood"
     override val tag = "Label"
+    override val tagColors = listOf("No label", "Green", "Pink", "Purple", "Orange", "Yellow", "Blue")
     override val dayTitle = "Title of the day"
     override val title = "Title"
     override val diaryHint = "What happened today? What's on your mind?"

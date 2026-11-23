@@ -1,5 +1,9 @@
 package com.okto.notes.ui
 
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.Typeface
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,40 +20,67 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.okto.notes.OktoViewModel
+import com.okto.notes.Tab
 import com.okto.notes.data.Entry
 import java.time.DayOfWeek
 import java.time.LocalDate
+import kotlin.math.roundToInt
 
 @Composable
 fun NotesTab(vm: OktoViewModel) {
@@ -188,60 +219,174 @@ private fun TonalNoteCard(note: Entry, onClick: () -> Unit, onLongClick: () -> U
 @Composable
 private fun OktoNotes(vm: OktoViewModel, all: List<Entry>, shown: List<Entry>) {
     val t = T
-    val c = t.c
-    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val title = S.notes
+    val textMeasurer = rememberTextMeasurer()
+    val headingStyle = t.h1
+    val titleStyle = remember(textMeasurer, title, headingStyle) {
+        val wordmarkWidth = textMeasurer.measure(OktoWordmark, OktoNotesWordmarkStyle, maxLines = 1).size.width
+        val headingWidth = textMeasurer.measure(title, headingStyle, maxLines = 1).size.width
+        val sizeRatio = wordmarkWidth.toFloat() / headingWidth.coerceAtLeast(1)
+        headingStyle.copy(
+            fontSize = headingStyle.fontSize * sizeRatio,
+            lineHeight = headingStyle.lineHeight * sizeRatio,
+            letterSpacing = headingStyle.letterSpacing * sizeRatio,
+            lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
+            platformStyle = PlatformTextStyle(includeFontPadding = false),
+        )
+    }
+    val density = LocalDensity.current
+    val typeface = LocalFontFamilyResolver.current.resolve(titleStyle.fontFamily, FontWeight.Bold).value as Typeface
+    val titleSizePx = with(density) { titleStyle.fontSize.toPx() }
+    val titleBounds = remember(title, typeface, titleSizePx) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.typeface = typeface
+            textSize = titleSizePx
+        }
+        Rect().also { paint.getTextBounds(title, 0, title.length, it) }
+    }
+    val filterHeight = with(density) { titleBounds.height().toDp() }
+    val listState = rememberLazyListState()
     val searching = vm.searchOpen || vm.query.isNotEmpty()
-    LazyColumn(
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = top + 6.dp, bottom = 130.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        item { OktoHeader { vm.showSettings = true } }
-        item {
-            Row(Modifier.fillMaxWidth().height(44.dp).offset(y = (-6).dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    S.notes,
-                    style = t.h1.copy(
-                        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.Both),
-                        platformStyle = PlatformTextStyle(includeFontPadding = false),
-                    ),
-                )
-                Row(
-                    Modifier.weight(1f).padding(horizontal = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+    val scrolled by remember(listState) {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
+    }
+    var shortListScrolled by remember { mutableStateOf(false) }
+    val shortListScroll = remember(listState) {
+        object : NestedScrollConnection {
+            // A swipe still reveals search when all notes fit on screen.
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source == NestedScrollSource.UserInput && available.y != 0f &&
+                    !listState.canScrollForward && !listState.canScrollBackward
                 ) {
-                    Chip(S.all, !vm.pinnedOnly) { vm.pinnedOnly = false }
-                    Chip(S.favorites, vm.pinnedOnly) { vm.pinnedOnly = true }
+                    shortListScrolled = available.y < 0f
                 }
-                Text(
-                    (if (searching) S.close else S.search).uppercase(),
-                    fontFamily = JbMono, fontSize = 12.sp, letterSpacing = 1.6.sp, color = c.muted,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable {
-                            if (searching) {
-                                vm.query = ""
-                                vm.searchOpen = false
-                            } else {
-                                vm.searchOpen = true
-                            }
-                        }
-                        .padding(8.dp),
-                )
+                return Offset.Zero
             }
+        }
+    }
+    val focusRequester = remember { FocusRequester() }
+    var focusSearch by remember { mutableStateOf(false) }
+    val closeSearch = {
+        vm.query = ""
+        vm.searchOpen = false
+        shortListScrolled = false
+    }
+    BackHandler(enabled = searching && !vm.showSettings && vm.editing == null && vm.tab == Tab.NOTES, onBack = closeSearch)
+
+    Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = 6.dp)) {
+        Box(Modifier.padding(start = 16.dp, end = 3.dp)) {
+            OktoHeader(
+                searchAction = {
+                    if (searching || scrolled || shortListScrolled) {
+                        Box(
+                            Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button) {
+                                if (searching) closeSearch() else {
+                                    focusSearch = true
+                                    vm.searchOpen = true
+                                }
+                            },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                if (searching) Icons.Filled.Close else Icons.Filled.Search,
+                                if (searching) S.close else S.search,
+                                tint = t.c.onBg,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                },
+                onSettings = { vm.showSettings = true },
+            )
         }
         if (searching) {
-            item { SearchField(vm.query, { vm.query = it }, S.searchNotesShort, Modifier.fillMaxWidth()) }
-        }
-        if (shown.isEmpty() && vm.loaded) {
-            item {
-                if (all.isEmpty()) EmptyState("", S.emptyNotesTitle, S.emptyNotesText)
-                else EmptyState("", S.nothingFoundTitle, S.nothingFoundText)
+            SearchField(
+                vm.query,
+                {
+                    vm.query = it
+                    listState.requestScrollToItem(0)
+                },
+                S.searchNotesShort,
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                inputModifier = Modifier.focusRequester(focusRequester),
+            )
+            LaunchedEffect(focusSearch) {
+                if (focusSearch) {
+                    focusRequester.requestFocus()
+                    focusSearch = false
+                }
             }
         }
-        items(shown, key = { it.id }) { note ->
-            OktoNoteRow(note, { vm.open(note) }, { vm.togglePin(note) }, Modifier.animateItem())
+        LazyColumn(
+            state = listState,
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 72.dp),
+            modifier = Modifier.fillMaxSize().nestedScroll(shortListScroll),
+        ) {
+            item {
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 4.dp).selectableGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        title,
+                        modifier = Modifier.weight(1f).layout { measurable, constraints ->
+                            val placeable = measurable.measure(constraints)
+                            // Center the visible letters, using the same bounds for both button faces.
+                            val visibleCenter = placeable[FirstBaseline] + titleBounds.exactCenterY()
+                            val offsetY = (placeable.height / 2f - visibleCenter).roundToInt()
+                            layout(placeable.width, placeable.height) { placeable.placeRelative(0, offsetY) }
+                        },
+                        style = titleStyle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    NotesFilter(S.all, !vm.pinnedOnly, Modifier.height(filterHeight)) {
+                        vm.pinnedOnly = false
+                        shortListScrolled = false
+                    }
+                    NotesFilter(S.favorites, vm.pinnedOnly, Modifier.height(filterHeight), inactiveFill = t.c.key) {
+                        vm.pinnedOnly = true
+                        shortListScrolled = false
+                    }
+                }
+            }
+            if (shown.isEmpty() && vm.loaded) {
+                item {
+                    if (all.isEmpty()) EmptyState("", S.emptyNotesTitle, S.emptyNotesText)
+                    else EmptyState("", S.nothingFoundTitle, S.nothingFoundText)
+                }
+            }
+            items(shown, key = { it.id }) { note ->
+                OktoNoteRow(note, { vm.open(note) }, { vm.togglePin(note) }, Modifier.animateItem().padding(bottom = 8.dp))
+            }
         }
+    }
+}
+
+@Composable
+private fun NotesFilter(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier,
+    inactiveFill: Color = C.surfaceHi,
+    onClick: () -> Unit,
+) {
+    val t = T
+    val c = t.c
+    val shape = RoundedCornerShape(10.dp)
+    val fill = if (selected) c.primary else inactiveFill
+    val border = if (selected) c.primary else lerp(c.bg, c.onBg, 0.22f)
+    Box(
+        modifier
+            .clip(shape)
+            .background(fill)
+            .border(1.dp, border, shape)
+            .selectable(selected, role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label.uppercase(), style = t.keyLabel, color = if (selected) c.onPrimary else c.keyInk, maxLines = 1)
     }
 }
 

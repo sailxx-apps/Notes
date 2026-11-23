@@ -178,7 +178,10 @@ class OktoViewModel(app: Application) : AndroidViewModel(app) {
 
     fun removeAttachment(a: Attachment) = edit { e -> e.copy(attachments = e.attachments - a) }
 
-    fun togglePin(e: Entry) = commit(e.copy(pinned = !e.pinned))
+    fun togglePin(e: Entry) = commit(e.copy(
+        pinned = !e.pinned,
+        updatedAt = maxOf(System.currentTimeMillis(), e.updatedAt + 1),
+    ))
 
     fun delete(e: Entry) {
         val existed = entries.any { it.id == e.id }

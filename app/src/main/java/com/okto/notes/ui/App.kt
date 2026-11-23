@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.dp
 import com.okto.notes.OktoViewModel
 import com.okto.notes.Tab
@@ -61,6 +62,9 @@ fun App(vm: OktoViewModel) {
         },
         modifier = Modifier
             .fillMaxSize()
+            .background(C.surfaceHi)
+            .navigationBarsPadding()
+            .clipToBounds()
             .background(C.bg),
         label = "screen",
     ) { s ->
@@ -80,7 +84,10 @@ private fun HomeScreen(vm: OktoViewModel) {
             .fillMaxSize()
             .background(t.c.bg),
     ) {
-        Crossfade(targetState = vm.tab, label = "tab") { tab ->
+        Crossfade(
+            targetState = vm.tab,
+            label = "tab",
+        ) { tab ->
             when (tab) {
                 Tab.NOTES -> NotesTab(vm)
                 Tab.DIARY -> DiaryTab(vm)
@@ -94,7 +101,6 @@ private fun HomeScreen(vm: OktoViewModel) {
                 if (vm.tab == Tab.NOTES) S.newNote else S.newEntry, onAdd,
                 Modifier
                     .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
                     .padding(end = 16.dp, bottom = 96.dp),
             )
         }
@@ -112,7 +118,6 @@ private fun HomeScreen(vm: OktoViewModel) {
             exit = slideOutVertically { it } + fadeOut(),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
                 .padding(bottom = if (t.okto) 100.dp else 172.dp),
         ) {
             UndoBar(onUndo = vm::undoDelete)
