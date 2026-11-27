@@ -46,7 +46,7 @@ Everything is stored only in the phone’s internal storage. The only permission
 Settings open with the gear on the main screen.
 
 - **Colorful** — the main theme: soft pastel cards and the Nunito typeface.
-- **Okto** — graphite in the style of [Okto](https://sailxx.github.io/Okto/): a display with LCD digits, raised keys, Golos Text and JetBrains Mono.
+- **Okto** — graphite in the style of [Okto](https://sailxx-apps.github.io/Okto/): a display with LCD digits, raised keys, Golos Text and JetBrains Mono.
 - **Okto Light** — the white version of Okto: the same display and keys on a light background.
 - **Custom** — choose the look (Colorful or Okto), light or dark mode and an accent from 12 colors, or tune the hue and saturation with sliders. The whole palette — background, cards, display and buttons — is built from a single color, and changes show up instantly.
 

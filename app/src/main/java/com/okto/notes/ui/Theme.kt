@@ -75,7 +75,7 @@ fun hsl(h: Float, s: Float, l: Float, a: Float = 1f): Color {
     return Color(argb).copy(alpha = a)
 }
 
-/** «Okto» — графитовая тема по мотивам sailxx.github.io/Okto. */
+/** «Okto» — графитовая тема по мотивам sailxx-apps.github.io/Okto. */
 val OktoPalette = Palette(
     dark = true,
     bg = Color(0xFF141414), onBg = Color(0xFFEDEDED), muted = Color(0xFF8E8E8E),

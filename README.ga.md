@@ -46,7 +46,7 @@ Ní stóráiltear gach rud ach i stóras inmheánach an ghutháin. Is é an t-ao
 Osclaítear na socruithe leis an bhfearas ar an bpríomhscáileán.
 
 - **Dathúil** — an príomhthéama: cártaí boga pastail agus cló-aghaidh Nunito.
-- **Okto** — graifít i stíl [Okto](https://sailxx.github.io/Okto/): taispeáint le digití LCD, eochracha ardaithe, Golos Text agus JetBrains Mono .
+- **Okto** — graifít i stíl [Okto](https://sailxx-apps.github.io/Okto/): taispeáint le digití LCD, eochracha ardaithe, Golos Text agus JetBrains Mono .
 - **Okto Solas** — an leagan bán de Okto : an taispeáint chéanna agus eochracha ar chúlra éadrom.
 - **Saincheaptha** — roghnaigh an cuma (colorful nó Okto ), modh éadrom nó dorcha agus blas ó 12 dathanna, nó tune an dath agus saturation le Barraí Sleamhnáin. Tá an pailéad iomlán - cúlra, cártaí, taispeáint agus cnaipí - tógtha as aon dath amháin, agus taispeánann athruithe láithreach.
 

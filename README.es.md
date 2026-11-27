@@ -51,7 +51,7 @@ Todo se guarda solo en la memoria interna del teléfono. El único permiso es **
 Los ajustes se abren con el engranaje de la pantalla principal.
 
 - **Colorido**: el tema principal, con tarjetas en suaves tonos pastel y la tipografía Nunito.
-- **Okto**: grafito al estilo de [Okto](https://sailxx.github.io/Okto/), con pantalla de cifras LCD, teclas en relieve, Golos Text y JetBrains Mono.
+- **Okto**: grafito al estilo de [Okto](https://sailxx-apps.github.io/Okto/), con pantalla de cifras LCD, teclas en relieve, Golos Text y JetBrains Mono.
 - **Okto Light**: la versión blanca de Okto: la misma pantalla y las mismas teclas sobre fondo claro.
 - **Propio**: elige el aspecto (Colorido u Okto), modo claro u oscuro y un acento entre 12 colores, o ajusta el tono y la saturación con controles deslizantes. Toda la paleta (fondo, tarjetas, pantalla y botones) se genera a partir de un solo color y los cambios se ven al instante.
 

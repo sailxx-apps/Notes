@@ -46,7 +46,7 @@ Mọi thứ chỉ được lưu trữ trong bộ nhớ trong của điện tho�
 Cài đặt mở bằng bánh răng trên màn hình chính.
 
 - **đầy màu sắc** — chủ đề chính: những tấm thiệp màu phấn nhẹ nhàng và kiểu chữ Nunito.
-- **Okto** — than chì theo phong cách [Okto](https://sailxx.github.io/Okto/): màn hình có các chữ số LCD, phím nổi, Golos Text và JetBrains Mono .
+- **Okto** — than chì theo phong cách [Okto](https://sailxx-apps.github.io/Okto/): màn hình có các chữ số LCD, phím nổi, Golos Text và JetBrains Mono .
 - **Đèn Okto** — phiên bản màu trắng của Okto : cùng màn hình và các phím trên nền sáng.
 - **Phong tục** — chọn giao diện (Đầy màu sắc hoặc Okto ), chế độ sáng hoặc tối và điểm nhấn từ 12 màu hoặc điều chỉnh màu sắc và độ bão hòa bằng thanh trượt. Toàn bộ bảng màu — nền, thẻ, màn hình và nút — được tạo từ một màu duy nhất và các thay đổi sẽ hiển thị ngay lập tức.
 

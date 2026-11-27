@@ -46,7 +46,7 @@
 메인 화면의 기어로 설정이 열립니다.
 
 - **화려한** — 메인 테마: 부드러운 파스텔 카드와 Nunito 서체.
-- **Okto** — 스타일의 흑연 [Okto](https://sailxx.github.io/Okto/): LCD 숫자, 양각 키, Golos Text 및 JetBrains Mono가 있는 디스플레이.
+- **Okto** — 스타일의 흑연 [Okto](https://sailxx-apps.github.io/Okto/): LCD 숫자, 양각 키, Golos Text 및 JetBrains Mono가 있는 디스플레이.
 - **Okto 라이트** — Okto의 흰색 버전: 밝은 배경에 동일한 디스플레이와 키가 있습니다.
 - **관습** — 룩(컬러풀 또는 Okto ), 밝음 또는 어두움 모드와 12가지 색상의 강조를 선택하거나 슬라이더로 색조와 채도를 조정하세요. 배경, 카드, 디스플레이, 버튼 등 전체 팔레트는 단일 색상으로 구성되며 변경 사항이 즉시 표시됩니다.
 

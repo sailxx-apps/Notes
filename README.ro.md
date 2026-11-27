@@ -46,7 +46,7 @@ Totul este stocat doar în memoria internă a telefonului. Singura permisiune es
 Setările se deschid cu roata de pe ecranul principal.
 
 - **Colorat** — tema principală: cărți pastelate moi și caracterul Nunito.
-- **Okto** — grafit în stilul de [Okto](https://sailxx.github.io/Okto/): un afișaj cu cifre LCD, taste ridicate, Golos Text și JetBrains Mono .
+- **Okto** — grafit în stilul de [Okto](https://sailxx-apps.github.io/Okto/): un afișaj cu cifre LCD, taste ridicate, Golos Text și JetBrains Mono .
 - **Okto Lumină** — versiunea albă a Okto: același afișaj și taste pe un fundal deschis.
 - **Personalizat** — alegeți aspectul (colorat sau Okto), modul deschis sau întunecat și un accent din 12 culori sau reglați nuanța și saturația cu glisoare. Întreaga paletă - fundal, carduri, afișaj și butoane - este construită dintr-o singură culoare, iar modificările apar instantaneu.
 

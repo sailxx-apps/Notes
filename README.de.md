@@ -51,7 +51,7 @@ Alles wird nur im internen Speicher des Handys abgelegt. Die einzige Berechtigun
 Die Einstellungen öffnet das Zahnrad auf dem Startbildschirm.
 
 - **Bunt** — das Hauptdesign: sanfte Pastellkarten und die Schrift Nunito.
-- **Okto** — Graphit im Stil von [Okto](https://sailxx.github.io/Okto/): Display mit LCD-Ziffern, plastische Tasten, Golos Text und JetBrains Mono.
+- **Okto** — Graphit im Stil von [Okto](https://sailxx-apps.github.io/Okto/): Display mit LCD-Ziffern, plastische Tasten, Golos Text und JetBrains Mono.
 - **Okto Light** — die weiße Version von Okto: dasselbe Display und dieselben Tasten auf hellem Grund.
 - **Eigenes** — wähle das Aussehen (Bunt oder Okto), hellen oder dunklen Modus und einen Akzent aus 12 Farben, oder stelle Farbton und Sättigung mit Schiebereglern ein. Die ganze Palette — Hintergrund, Karten, Display und Tasten — entsteht aus einer einzigen Farbe, Änderungen sind sofort sichtbar.
 

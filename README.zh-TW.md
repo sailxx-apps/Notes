@@ -46,7 +46,7 @@
 設定開啟後主畫面會出現齒輪。
 
 - **豐富多彩的** — 主題：柔和的粉彩卡片和 Nunito 字體。
-- **Okto** — 石墨的風格 [Okto](https://sailxx.github.io/Okto/): 帶有 LCD 數字、凸起按鍵、Golos Text 和 JetBrains Mono 的顯示器。
+- **Okto** — 石墨的風格 [Okto](https://sailxx-apps.github.io/Okto/): 帶有 LCD 數字、凸起按鍵、Golos Text 和 JetBrains Mono 的顯示器。
 - **Okto 光** — Okto 的白色版本：淺色背景上的相同顯示器和按鍵。
 - **風俗** — 從 12 種顏色中選擇外觀（彩色或 Okto）、淺色或深色模式以及強調色，或使用滑桿調整色調和飽和度。整個調色板——背景、卡片、顯示和按鈕——都是由單一顏色構建的，並且變化會立即顯示。
 

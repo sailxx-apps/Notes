@@ -51,7 +51,7 @@ Her şey yalnızca telefonun dahili belleğinde saklanır. Tek izin **internet**
 Ayarlar ana ekrandaki dişli simgesiyle açılır.
 
 - **Renkli** — ana tema: yumuşak pastel kartlar ve Nunito yazı tipi.
-- **Okto** — [Okto](https://sailxx.github.io/Okto/) tarzında grafit: LCD rakamlı ekran, kabarık tuşlar, Golos Text ve JetBrains Mono.
+- **Okto** — [Okto](https://sailxx-apps.github.io/Okto/) tarzında grafit: LCD rakamlı ekran, kabarık tuşlar, Golos Text ve JetBrains Mono.
 - **Okto Light** — Okto’nun beyaz sürümü: aynı ekran ve tuşlar, açık zemin üzerinde.
 - **Özel** — görünümü (Renkli veya Okto), açık ya da koyu modu ve 12 renk arasından bir vurgu rengini seçin ya da tonu ve doygunluğu kaydırıcılarla ayarlayın. Tüm palet — arka plan, kartlar, ekran ve düğmeler — tek bir renkten oluşturulur, değişiklikler anında görünür.
 

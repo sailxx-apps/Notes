@@ -46,7 +46,7 @@ Vše je uloženo pouze v interní paměti telefonu. Jediné povolení je **Inter
 Nastavení otevřete pomocí ozubeného kola na hlavní obrazovce.
 
 - **Barvitý** — hlavní téma: jemné pastelové karty a písmo Nunito.
-- **Okto** — grafit ve stylu [Okto](https://sailxx.github.io/Okto/): displej s číslicemi LCD, vyvýšenými tlačítky, Golos Text a JetBrains Mono .
+- **Okto** — grafit ve stylu [Okto](https://sailxx-apps.github.io/Okto/): displej s číslicemi LCD, vyvýšenými tlačítky, Golos Text a JetBrains Mono .
 - **Světlo Okto** — bílá verze Okto: stejný displej a tlačítka na světlém pozadí.
 - **Zvyk** — vyberte si vzhled (Colorful nebo Okto ), světlý nebo tmavý režim a akcent z 12 barev nebo dolaďte odstín a sytost pomocí posuvníků. Celá paleta – pozadí, karty, displej a tlačítka – je vytvořena z jedné barvy a změny se projeví okamžitě.
 

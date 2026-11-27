@@ -51,7 +51,7 @@ Wszystko jest przechowywane tylko w pamięci wewnętrznej telefonu. Jedyne upraw
 Ustawienia otwiera koło zębate na ekranie głównym.
 
 - **Kolorowy** — główny motyw: miękkie pastelowe karty i krój Nunito.
-- **Okto** — grafit w stylu [Okto](https://sailxx.github.io/Okto/): wyświetlacz z cyframi LCD, wypukłe klawisze, Golos Text i JetBrains Mono.
+- **Okto** — grafit w stylu [Okto](https://sailxx-apps.github.io/Okto/): wyświetlacz z cyframi LCD, wypukłe klawisze, Golos Text i JetBrains Mono.
 - **Okto Light** — biała wersja Okto: ten sam wyświetlacz i klawisze na jasnym tle.
 - **Własny** — wybierz wygląd (Kolorowy lub Okto), tryb jasny lub ciemny i akcent spośród 12 kolorów albo dobierz odcień i nasycenie suwakami. Cała paleta — tło, karty, wyświetlacz i przyciski — powstaje z jednego koloru, a zmiany widać od razu.
 

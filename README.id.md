@@ -46,7 +46,7 @@ Semuanya hanya tersimpan di penyimpanan internal ponsel. Satu-satunya izin adala
 Pengaturan terbuka dengan roda gigi di layar utama.
 
 - **Berwarna-warni** — tema utama: kartu pastel lembut dan jenis huruf Nunito.
-- **Okto** — grafit dalam gaya [Okto](https://sailxx.github.io/Okto/): tampilan dengan angka LCD, tombol timbul, Golos Text dan JetBrains Mono .
+- **Okto** — grafit dalam gaya [Okto](https://sailxx-apps.github.io/Okto/): tampilan dengan angka LCD, tombol timbul, Golos Text dan JetBrains Mono .
 - **Okto Cahaya** — versi putih Okto : tampilan dan tombol yang sama dengan latar belakang terang.
 - **Kebiasaan** — pilih tampilan (Warna-warni atau Okto ), mode terang atau gelap dan aksen dari 12 warna, atau sesuaikan rona dan saturasi dengan penggeser. Seluruh palet — latar belakang, kartu, tampilan, dan tombol — dibuat dari satu warna, dan perubahan langsung terlihat.
 
