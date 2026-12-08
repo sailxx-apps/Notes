@@ -1,7 +1,7 @@
 package com.okto.notes.ui
 
-import android.app.Activity
 import android.util.Patterns
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,7 +20,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -46,7 +45,7 @@ fun AddPasswordLink() {
 
 @Composable
 fun AccountDialog(vm: OktoViewModel) {
-    val activity = LocalContext.current as Activity
+    val activity = LocalActivity.current
     var email by remember { mutableStateOf(vm.syncAccount) }
     var password by remember { mutableStateOf("") }
     var visible by remember { mutableStateOf(false) }
@@ -91,7 +90,7 @@ fun AccountDialog(vm: OktoViewModel) {
                         enabled = !vm.authBusy,
                     ) { Text(if (register) S.syncSignIn else S.createAccount) }
                 }
-                if (!register && vm.googleAvailable) {
+                if (!register && vm.googleAvailable && activity != null) {
                     TextButton(onClick = { vm.signInWithGoogle(activity) }, enabled = !vm.authBusy) { Text(S.googleSignIn) }
                     AddPasswordLink()
                 }
