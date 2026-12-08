@@ -97,6 +97,21 @@ abstract class Strings {
     abstract val syncTitle: String
     abstract val syncSub: String
     abstract val syncSignIn: String
+    abstract val accountTitle: String
+    abstract val createAccount: String
+    abstract val emailLabel: String
+    abstract val passwordLabel: String
+    abstract val showPassword: String
+    abstract val hidePassword: String
+    abstract val passwordRules: String
+    abstract val resetPassword: String
+    abstract val resetSent: String
+    abstract val verificationSent: String
+    abstract val googleSignIn: String
+    abstract val addPasswordOnWeb: String
+    abstract val continueOffline: String
+    abstract val privacyPolicy: String
+    abstract fun accountError(code: String?): String
     abstract val syncSignOut: String
     abstract val syncNow: String
     abstract val syncing: String
@@ -195,12 +210,33 @@ object RuStrings : Strings() {
     override val language = "Язык"
     override val about = "О приложении"
     override val syncTitle = "Синхронизация с Okto"
-    override val syncSub = "Заметки появятся в Okto и обратно через ваш Google-аккаунт. Дневник остаётся только на этом устройстве."
-    override val syncSignIn = "Войти через Google"
+    override val syncSub = "Войдите в общий аккаунт Okto для синхронизации заметок. Дневник остаётся на устройстве."
+    override val syncSignIn = "Войти"
+    override val accountTitle = "Аккаунт Okto"
+    override val createAccount = "Создать аккаунт"
+    override val emailLabel = "Email"
+    override val passwordLabel = "Пароль"
+    override val showPassword = "Показать"
+    override val hidePassword = "Скрыть"
+    override val passwordRules = "От 15 до 128 символов. Используйте английскую раскладку: латиницу, цифры и знаки."
+    override val resetPassword = "Сбросить пароль"
+    override val resetSent = "Если для этого адреса доступно восстановление, мы отправили письмо."
+    override val verificationSent = "Письмо для подтверждения адреса отправлено."
+    override val googleSignIn = "Войти через Google"
+    override val addPasswordOnWeb = "Добавить пароль к Google-аккаунту в Okto → Настройки → Аккаунт"
+    override val continueOffline = "Закрыть"
+    override val privacyPolicy = "Политика конфиденциальности"
+    override fun accountError(code: String?) = when (code) {
+        "DIFFERENT_ACCOUNT" -> "Для сохранения синхронизации войдите в прежний аккаунт Okto."
+        "EMAIL_EXISTS" -> "Войдите в существующий аккаунт или восстановите пароль."
+        "WEAK_PASSWORD", "PASSWORD_POLICY", "PASSWORD_DOES_NOT_MEET_REQUIREMENTS" -> passwordRules
+        "TOO_MANY_ATTEMPTS_TRY_LATER" -> "Слишком много попыток. Попробуйте позже."
+        else -> "Не удалось выполнить запрос. Проверьте данные и подключение."
+    }
     override val syncSignOut = "Выйти"
     override val syncNow = "Синхронизировать"
     override val syncing = "Синхронизация…"
-    override fun syncedAs(email: String) = if (email.isEmpty()) "Аккаунт Google подключён" else "Аккаунт: $email"
+    override fun syncedAs(email: String) = if (email.isEmpty()) "Аккаунт Okto подключён" else "Аккаунт: $email"
     override fun syncedAt(time: String) = "Синхронизировано в $time"
     override val syncFailed = "Не удалось синхронизировать. Попробуем позже"
     override val syncOffline = "Нет сети — заметки синхронизируются позже"
@@ -306,12 +342,33 @@ object EnStrings : Strings() {
     override val language = "Language"
     override val about = "About"
     override val syncTitle = "Sync with Okto"
-    override val syncSub = "Notes appear in Okto and back through your Google account. The diary stays on this device only."
-    override val syncSignIn = "Sign in with Google"
+    override val syncSub = "Sign in to your Okto account to sync notes. The diary stays on this device."
+    override val syncSignIn = "Sign in"
+    override val accountTitle = "Okto account"
+    override val createAccount = "Create account"
+    override val emailLabel = "Email"
+    override val passwordLabel = "Password"
+    override val showPassword = "Show"
+    override val hidePassword = "Hide"
+    override val passwordRules = "Use 15–128 characters from the English keyboard."
+    override val resetPassword = "Reset password"
+    override val resetSent = "If recovery is available for this address, we sent an email."
+    override val verificationSent = "Check your email to verify your address."
+    override val googleSignIn = "Sign in with Google"
+    override val addPasswordOnWeb = "Add a password to your Google account in Okto → Settings → Account"
+    override val continueOffline = "Close"
+    override val privacyPolicy = "Privacy policy"
+    override fun accountError(code: String?) = when (code) {
+        "DIFFERENT_ACCOUNT" -> "Sign in to your previous Okto account to preserve sync."
+        "EMAIL_EXISTS" -> "Sign in to your existing account or reset its password."
+        "WEAK_PASSWORD", "PASSWORD_POLICY", "PASSWORD_DOES_NOT_MEET_REQUIREMENTS" -> passwordRules
+        "TOO_MANY_ATTEMPTS_TRY_LATER" -> "Too many attempts. Try again later."
+        else -> "The request failed. Check your credentials and internet connection."
+    }
     override val syncSignOut = "Sign out"
     override val syncNow = "Sync now"
     override val syncing = "Syncing…"
-    override fun syncedAs(email: String) = if (email.isEmpty()) "Google account connected" else "Account: $email"
+    override fun syncedAs(email: String) = if (email.isEmpty()) "Okto account connected" else "Account: $email"
     override fun syncedAt(time: String) = "Synced at $time"
     override val syncFailed = "Couldn't sync. Will try again later"
     override val syncOffline = "No network — notes will sync later"

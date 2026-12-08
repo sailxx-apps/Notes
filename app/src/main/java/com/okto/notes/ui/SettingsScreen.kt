@@ -27,9 +27,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import android.app.Activity
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import com.okto.notes.BuildConfig
 import com.okto.notes.SyncStatus
 import java.text.DateFormat
 import java.util.Date
@@ -92,20 +91,20 @@ fun SettingsScreen(vm: OktoViewModel) {
 
             SectionTitle(S.about, Modifier.padding(start = 4.dp, top = 12.dp))
             Text(
-                S.aboutText("1.6"),
+                S.aboutText(BuildConfig.VERSION_NAME),
                 style = t.bodyText, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp),
             )
+            PrivacyLink()
             Spacer(Modifier.height(24.dp))
         }
     }
 }
 
-/** Связь с Okto: вход через Google и состояние обмена заметками. */
+/** Аккаунт Okto и состояние обмена заметками. */
 @Composable
 private fun SyncSection(vm: OktoViewModel) {
     val t = T
     val c = t.c
-    val activity = LocalContext.current as Activity
     val shape = RoundedCornerShape(if (t.okto) 12.dp else 24.dp)
     val status = vm.syncStatus
     val signedIn = status != SyncStatus.OFF
@@ -130,13 +129,14 @@ private fun SyncSection(vm: OktoViewModel) {
             }
             if (line.isNotEmpty()) Text(line, style = t.bodyText, color = if (status == SyncStatus.IDLE || status == SyncStatus.SYNCING) c.muted else c.danger)
             Text(S.syncNote, style = t.bodyText, color = c.muted)
+            if (vm.googleAvailable) AddPasswordLink()
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (status == SyncStatus.EXPIRED) Btn(S.syncSignIn, { vm.signIn(activity) }, primary = true)
+                if (status == SyncStatus.EXPIRED) Btn(S.syncSignIn, vm::openAccount, primary = true)
                 else Btn(S.syncNow, { vm.requestSync() }, primary = true)
                 Btn(S.syncSignOut, { vm.signOut() })
             }
         } else {
-            Btn(S.syncSignIn, { vm.signIn(activity) }, primary = true)
+            Btn(S.syncSignIn, vm::openAccount, primary = true)
         }
     }
 }

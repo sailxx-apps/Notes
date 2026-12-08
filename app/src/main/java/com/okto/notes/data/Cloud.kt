@@ -1,10 +1,12 @@
 package com.okto.notes.data
 
 import android.content.Context
+import android.util.AtomicFile
 import com.okto.notes.BuildConfig
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -12,14 +14,14 @@ import kotlin.random.Random
 
 /**
  * Связь с Okto через облако: заметки лежат в Firestore того же Firebase-проекта, что и у Okto
- * (users/{uid}/notes), вход — тот же Google-аккаунт. Дневник в облако не уходит.
+ * (users/{uid}/notes), вход — через общий аккаунт Okto. Дневник в облако не уходит.
  * Работает по REST, без Firebase SDK: приложение остаётся лёгким, а сеть нужна только при включённой синхронизации.
  */
 object CloudConfig {
     val apiKey: String = BuildConfig.FIREBASE_API_KEY
     val projectId: String = BuildConfig.FIREBASE_PROJECT_ID
     val webClientId: String = BuildConfig.GOOGLE_WEB_CLIENT_ID
-    val available: Boolean get() = apiKey.isNotBlank() && projectId.isNotBlank() && webClientId.isNotBlank()
+    val available: Boolean get() = apiKey.isNotBlank() && projectId.isNotBlank()
 }
 
 class CloudException(message: String, val signedOut: Boolean = false, val code: Int = 0) : Exception(message)
@@ -121,9 +123,11 @@ object NoteSync {
 
 /** Вход и снимок состояния синхронизации; лежит в filesDir/cloud.json рядом с заметками. */
 class CloudState(context: Context) {
-    private val file = File(context.filesDir, "cloud.json")
+    private val file = AtomicFile(File(context.filesDir, "cloud.json"))
 
     var uid = ""
+        private set
+    val canRegister: Boolean get() = uid.isEmpty()
     var email = ""
     var name = ""
     var refreshToken = ""
@@ -134,8 +138,8 @@ class CloudState(context: Context) {
 
     init {
         runCatching {
-            if (file.exists()) {
-                val j = JSONObject(file.readText())
+            if (file.baseFile.exists()) {
+                val j = JSONObject(String(file.readFully(), Charsets.UTF_8))
                 uid = j.optString("uid"); email = j.optString("email"); name = j.optString("name")
                 refreshToken = j.optString("refreshToken"); lastSync = j.optLong("lastSync")
                 known = j.optJSONArray("known")?.let { a -> List(a.length()) { a.getString(it) }.toSet() } ?: emptySet()
@@ -146,14 +150,30 @@ class CloudState(context: Context) {
     fun save() {
         val j = JSONObject().put("uid", uid).put("email", email).put("name", name)
             .put("refreshToken", refreshToken).put("lastSync", lastSync).put("known", JSONArray(known.toList()))
-        val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeText(j.toString())
-        if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
+        val output = file.startWrite()
+        try {
+            output.write(j.toString().toByteArray(Charsets.UTF_8))
+            file.finishWrite(output)
+        } catch (e: IOException) {
+            file.failWrite(output)
+            throw e
+        }
     }
 
-    fun clear() {
-        uid = ""; email = ""; name = ""; refreshToken = ""; lastSync = 0; known = emptySet()
-        file.delete()
+    fun startSession(response: JSONObject) {
+        val accountId = response.getString("localId")
+        if (uid.isNotEmpty() && uid != accountId) throw CloudException("DIFFERENT_ACCOUNT")
+        val token = response.getString("refreshToken")
+        uid = accountId
+        email = response.optString("email")
+        name = response.optString("displayName")
+        refreshToken = token
+        save()
+    }
+
+    fun clearSession() {
+        refreshToken = ""
+        save()
     }
 }
 
@@ -168,14 +188,38 @@ class CloudApi(private val state: CloudState) {
             .put("requestUri", "http://localhost")
             .put("returnIdpCredential", true)
             .put("returnSecureToken", true)
-        val r = request("POST", "https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=${CloudConfig.apiKey}", body.toString(), json = true)
-        idToken = r.getString("idToken")
-        state.uid = r.getString("localId")
-        state.refreshToken = r.getString("refreshToken")
-        state.email = r.optString("email")
-        state.name = r.optString("displayName")
-        state.save()
+        state.startSession(auth("signInWithIdp", body))
     }
+
+    fun signInWithEmail(email: String, password: String, register: Boolean): Boolean {
+        if (register && !state.canRegister) throw CloudException("DIFFERENT_ACCOUNT")
+        if (register && (password.length !in 15..128 || password.any { it !in ' '..'~' })) {
+            throw CloudException("PASSWORD_POLICY")
+        }
+        val body = JSONObject().put("email", email).put("password", password).put("returnSecureToken", true)
+        val response = auth(if (register) "signUp" else "signInWithPassword", body)
+        state.startSession(response)
+        return register && try {
+            auth("sendOobCode", JSONObject().put("requestType", "VERIFY_EMAIL").put("idToken", response.getString("idToken")))
+            true
+        } catch (_: IOException) {
+            false
+        } catch (_: CloudException) {
+            false
+        }
+    }
+
+    fun resetPassword(email: String) {
+        try {
+            auth("sendOobCode", JSONObject().put("requestType", "PASSWORD_RESET").put("email", email))
+        } catch (e: CloudException) {
+            if (e.message != "EMAIL_NOT_FOUND") throw e
+        }
+    }
+
+    private fun auth(action: String, payload: JSONObject): JSONObject = request(
+        "POST", "https://identitytoolkit.googleapis.com/v1/accounts:$action?key=${CloudConfig.apiKey}", payload.toString(),
+    )
 
     private fun refresh() {
         val form = "grant_type=refresh_token&refresh_token=${enc(state.refreshToken)}"
@@ -256,7 +300,7 @@ class CloudApi(private val state: CloudState) {
             val code = c.responseCode
             val text = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
             if (code !in 200..299) {
-                val msg = runCatching { JSONObject(text).getJSONObject("error").getString("message") }.getOrDefault(text.take(200))
+                val msg = runCatching { JSONObject(text).getJSONObject("error").getString("message").substringBefore(" : ") }.getOrDefault("HTTP_ERROR")
                 val dead = msg.contains("INVALID_REFRESH_TOKEN") || msg.contains("TOKEN_EXPIRED") || msg.contains("USER_DISABLED") || msg.contains("USER_NOT_FOUND")
                 throw CloudException(msg, dead, code)
             }

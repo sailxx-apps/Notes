@@ -22,6 +22,7 @@ import com.okto.notes.data.EntryType
 import com.okto.notes.data.SettingsStore
 import com.okto.notes.data.Store
 import com.okto.notes.data.ThemeSettings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -57,6 +58,7 @@ class OktoViewModel(app: Application) : AndroidViewModel(app) {
     var recentlyDeleted by mutableStateOf<Entry?>(null)
         private set
 
+    private val onboarding = app.getSharedPreferences("account_onboarding", Application.MODE_PRIVATE)
     private val cloud = CloudState(app)
     private val api = CloudApi(cloud)
     private val syncLock = Mutex()
@@ -64,6 +66,23 @@ class OktoViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Синхронизацию с Okto можно включить, только если в сборке заданы настройки облака. */
     val cloudAvailable = CloudConfig.available
+    val googleAvailable = CloudConfig.webClientId.isNotBlank()
+    val canRegister: Boolean get() = cloud.canRegister
+    var showAccount by mutableStateOf(false)
+        private set
+    var authBusy by mutableStateOf(false)
+        private set
+    var authFeedback by mutableStateOf("")
+        private set
+
+    fun openAccount() {
+        authFeedback = ""
+        showAccount = true
+    }
+
+    fun closeAccount() {
+        if (!authBusy) showAccount = false
+    }
     var syncStatus by mutableStateOf(if (cloud.signedIn) SyncStatus.IDLE else SyncStatus.OFF)
         private set
     var syncAccount by mutableStateOf(cloud.email)
@@ -79,6 +98,10 @@ class OktoViewModel(app: Application) : AndroidViewModel(app) {
             entries = disk.filterNot { it.id in ids } + early
             loaded = true
             if (early.isNotEmpty()) persist(sync = false)
+            if (cloudAvailable && !onboarding.getBoolean("shown", false)) {
+                if (cloud.canRegister) openAccount()
+                onboarding.edit().putBoolean("shown", true).apply()
+            }
             val snapshot = entries
             launch(Dispatchers.IO) { attachments.cleanup(snapshot) }
             if (cloud.signedIn) requestSync(500)
@@ -242,36 +265,64 @@ class OktoViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun signIn(activity: Activity) {
-        if (!cloudAvailable || syncStatus == SyncStatus.SYNCING) return
+    fun signInWithGoogle(activity: Activity) = accountRequest {
+        val token = requestGoogleIdToken(activity) ?: return@accountRequest
+        withContext(Dispatchers.IO) { api.signIn(token) }
+        signedIn()
+    }
+
+    fun signInWithEmail(email: String, password: String, register: Boolean) = accountRequest {
+        val verificationSent = withContext(Dispatchers.IO) { api.signInWithEmail(email, password, register) }
+        if (verificationSent) {
+            Toast.makeText(getApplication(), stringsFor(settings.lang).verificationSent, Toast.LENGTH_LONG).show()
+        }
+        signedIn()
+    }
+
+    fun resetPassword(email: String) = accountRequest {
+        withContext(Dispatchers.IO) { api.resetPassword(email) }
+        authFeedback = stringsFor(settings.lang).resetSent
+    }
+
+    private fun signedIn() {
+        syncAccount = cloud.email
+        showAccount = false
+        syncStatus = SyncStatus.IDLE
+        lastSyncAt = cloud.lastSync
+        requestSync()
+    }
+
+    private fun accountRequest(action: suspend () -> Unit) {
+        if (!cloudAvailable || authBusy) return
+        authBusy = true
+        authFeedback = ""
         viewModelScope.launch {
-            syncStatus = SyncStatus.SYNCING
             try {
-                val token = requestGoogleIdToken(activity)
-                if (token == null) {
-                    syncStatus = SyncStatus.OFF
-                    return@launch
-                }
-                withContext(Dispatchers.IO) { api.signIn(token) }
-                syncAccount = cloud.email
-                runSync()
+                syncLock.withLock { action() }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                syncStatus = if (e is IOException) SyncStatus.OFFLINE else SyncStatus.ERROR
-                Toast.makeText(getApplication(), stringsFor(settings.lang).syncFailed, Toast.LENGTH_SHORT).show()
+                authFeedback = stringsFor(settings.lang).accountError((e as? CloudException)?.message)
+            } finally {
+                authBusy = false
             }
         }
     }
 
     fun signOut() {
-        syncJob?.cancel()
-        cloud.clear()
-        syncAccount = ""
-        lastSyncAt = 0
-        syncStatus = SyncStatus.OFF
+        if (authBusy) return
+        viewModelScope.launch {
+            syncLock.withLock {
+                withContext(Dispatchers.IO) { cloud.clearSession() }
+                syncAccount = ""
+                lastSyncAt = 0
+                syncStatus = SyncStatus.OFF
+            }
+        }
     }
 
     private suspend fun runSync() = syncLock.withLock {
-        if (!cloud.signedIn) return@withLock
+        if (!loaded || !cloud.signedIn || syncStatus == SyncStatus.EXPIRED) return@withLock
         syncStatus = SyncStatus.SYNCING
         try {
             val started = System.currentTimeMillis()
@@ -288,6 +339,8 @@ class OktoViewModel(app: Application) : AndroidViewModel(app) {
             withContext(Dispatchers.IO) { cloud.save() }
             lastSyncAt = started
             syncStatus = SyncStatus.IDLE
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: CloudException) {
             syncStatus = if (e.signedOut) SyncStatus.EXPIRED else SyncStatus.ERROR
         } catch (e: IOException) {

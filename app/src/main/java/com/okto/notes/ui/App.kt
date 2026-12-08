@@ -36,6 +36,8 @@ private enum class Screen { HOME, EDITOR, SETTINGS }
 
 @Composable
 fun App(vm: OktoViewModel) {
+    if (vm.showAccount) AccountDialog(vm)
+
     val editing = vm.editing
     // Держим последнюю открытую запись, чтобы редактор доиграл анимацию закрытия.
     var lastEditing by remember { mutableStateOf<Entry?>(null) }
