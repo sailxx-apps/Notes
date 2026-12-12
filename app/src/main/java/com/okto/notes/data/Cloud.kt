@@ -124,6 +124,7 @@ object NoteSync {
 /** Вход и снимок состояния синхронизации; лежит в filesDir/cloud.json рядом с заметками. */
 class CloudState(context: Context) {
     private val file = AtomicFile(File(context.filesDir, "cloud.json"))
+    private val tokenFile = AtomicFile(File(context.noBackupFilesDir, "cloud-token"))
 
     var uid = ""
         private set
@@ -141,15 +142,28 @@ class CloudState(context: Context) {
             if (file.baseFile.exists()) {
                 val j = JSONObject(String(file.readFully(), Charsets.UTF_8))
                 uid = j.optString("uid"); email = j.optString("email"); name = j.optString("name")
-                refreshToken = j.optString("refreshToken"); lastSync = j.optLong("lastSync")
+                refreshToken = if (tokenFile.baseFile.exists())
+                    String(tokenFile.readFully(), Charsets.UTF_8)
+                else
+                    j.optString("refreshToken")
+                lastSync = j.optLong("lastSync")
                 known = j.optJSONArray("known")?.let { a -> List(a.length()) { a.getString(it) }.toSet() } ?: emptySet()
+                if (j.has("refreshToken")) save()
             }
         }
     }
 
     fun save() {
         val j = JSONObject().put("uid", uid).put("email", email).put("name", name)
-            .put("refreshToken", refreshToken).put("lastSync", lastSync).put("known", JSONArray(known.toList()))
+            .put("lastSync", lastSync).put("known", JSONArray(known.toList()))
+        val tokenOutput = tokenFile.startWrite()
+        try {
+            tokenOutput.write(refreshToken.toByteArray(Charsets.UTF_8))
+            tokenFile.finishWrite(tokenOutput)
+        } catch (e: IOException) {
+            tokenFile.failWrite(tokenOutput)
+            throw e
+        }
         val output = file.startWrite()
         try {
             output.write(j.toString().toByteArray(Charsets.UTF_8))

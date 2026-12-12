@@ -6,7 +6,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.core.view.WindowCompat
@@ -43,7 +50,18 @@ class MainActivity : ComponentActivity() {
                 WindowCompat.getInsetsController(window, window.decorView)
                     .show(WindowInsetsCompat.Type.navigationBars())
             }
-            OktoTheme(theme, stringsFor(vm.settings.lang)) { App(vm) }
+            OktoTheme(theme, stringsFor(vm.settings.lang)) {
+                if (vm.storageError) {
+                    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                        Text(if (vm.settings.lang == com.okto.notes.data.Lang.RU)
+                            "Не удалось прочитать записи. Проверьте память устройства и перезапустите приложение."
+                        else
+                            "Could not read entries. Check device storage and restart the app.")
+                    }
+                } else {
+                    App(vm)
+                }
+            }
         }
     }
 
