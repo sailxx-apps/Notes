@@ -47,6 +47,9 @@ class OktoViewModel(app: Application) : AndroidViewModel(app) {
     private val writeLock = Mutex()
     private var saveJob: Job? = null
 
+    var storageError by mutableStateOf(false)
+        private set
+
     var entries by mutableStateOf(emptyList<Entry>())
         private set
 
@@ -93,6 +96,10 @@ class OktoViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch {
             val disk = withContext(Dispatchers.IO) { store.load() }
+            if (disk == null) {
+                storageError = true
+                return@launch
+            }
             val early = entries // правки, успевшие появиться до конца чтения, важнее диска
             val ids = early.mapTo(HashSet()) { it.id }
             entries = disk.filterNot { it.id in ids } + early
