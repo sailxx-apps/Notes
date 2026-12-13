@@ -93,7 +93,7 @@ object NoteSync {
             val next: Entry? = when {
                 r == null -> { uploads += e1; e1 }
                 r.deleted -> if (e1.updatedAt > r.updatedAt) { uploads += e1; e1 } else null
-                r.updatedAt > e1.updatedAt -> fromRemote(r, e1.id)
+                r.updatedAt > e1.updatedAt -> fromRemote(r, e1.id).copy(attachments = e1.attachments)
                 r.updatedAt < e1.updatedAt -> { uploads += e1; e1 }
                 else -> e1
             }
