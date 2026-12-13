@@ -24,18 +24,18 @@ class Store(context: Context) {
     }
 
     fun save(entries: List<Entry>) {
-        val arr = JSONArray()
-        entries.forEach { arr.put(it.toJson()) }
         val atomic = AtomicFile(file)
         val output = atomic.startWrite()
         try {
-            output.write(arr.toString().toByteArray(Charsets.UTF_8))
+            output.write(serialize(entries).toByteArray(Charsets.UTF_8))
             atomic.finishWrite(output)
         } catch (e: IOException) {
             atomic.failWrite(output)
             throw e
         }
     }
+
+    fun serialize(entries: List<Entry>): String = JSONArray().also { arr -> entries.forEach { arr.put(it.toJson()) } }.toString()
 
     private fun Entry.toJson() = JSONObject()
         .put("id", id)

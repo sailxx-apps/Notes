@@ -1,5 +1,8 @@
 package com.okto.notes.ui
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,12 +31,18 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import com.okto.notes.BuildConfig
 import com.okto.notes.SyncStatus
 import java.text.DateFormat
 import java.util.Date
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
@@ -42,12 +51,48 @@ import androidx.compose.ui.unit.sp
 import com.okto.notes.OktoViewModel
 import com.okto.notes.data.Lang
 import com.okto.notes.data.ThemeMode
+import com.okto.notes.data.LocalBackup
+import com.okto.notes.data.Store
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 @Composable
 fun SettingsScreen(vm: OktoViewModel) {
     val t = T
     val c = t.c
     val s = vm.settings
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
+    val ru = s.lang == Lang.RU
+    val backup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null && !saving) {
+            if (!vm.loaded || vm.storageError) {
+                Toast.makeText(context, if (ru) "Данные ещё не загружены" else "Data is not available", Toast.LENGTH_LONG).show()
+            } else {
+                val snapshot = vm.entries.toList()
+                saving = true
+                scope.launch {
+                    val ok = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val json = Store(context).serialize(snapshot)
+                            requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { output ->
+                                LocalBackup.write(output, json, snapshot, File(context.filesDir, "attachments"))
+                            }
+                        }.isSuccess
+                    }
+                    saving = false
+                    Toast.makeText(context, if (ok) {
+                        if (ru) "Копия сохранена" else "Backup saved"
+                    } else {
+                        if (ru) "Не удалось сохранить копию. Проверьте вложения и место." else "Backup failed. Check attachments and free space."
+                    }, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
 
     Column(
         Modifier
@@ -74,6 +119,10 @@ fun SettingsScreen(vm: OktoViewModel) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (vm.cloudAvailable) SyncSection(vm)
+
+            SectionTitle(if (ru) "Резервная копия" else "Backup", Modifier.padding(start = 4.dp, top = 12.dp))
+            Text(if (ru) "Заметки и вложения сохраняются в ZIP без пароля. Выберите защищённое место." else "Notes and attachments are saved in an unencrypted ZIP. Choose a secure location.", style = t.bodyText, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp))
+            Btn(if (saving) { if (ru) "Сохранение…" else "Saving…" } else { if (ru) "Сохранить копию" else "Save backup" }, { if (!saving) backup.launch("okto-notes-${System.currentTimeMillis()}.zip") })
 
             SectionTitle(S.theme, Modifier.padding(start = 4.dp, top = 12.dp))
             Row(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
