@@ -10,6 +10,10 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.okto.notes.data.Attachments
+import com.okto.notes.data.BackupReader
+import com.okto.notes.data.RestoreImporter
+import com.okto.notes.data.StorageLock
+import com.okto.notes.data.DriveBackup
 import com.okto.notes.data.CloudApi
 import com.okto.notes.data.CloudConfig
 import com.okto.notes.data.CloudException
@@ -34,7 +38,9 @@ import kotlinx.coroutines.withContext
 import com.okto.notes.data.Attachment
 import com.okto.notes.ui.stringsFor
 import java.io.IOException
+import java.io.File
 import java.time.LocalDate
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.random.Random
 
 enum class Tab { NOTES, DIARY }
@@ -44,8 +50,11 @@ enum class SyncStatus { OFF, IDLE, SYNCING, ERROR, OFFLINE, EXPIRED }
 class OktoViewModel(app: Application) : AndroidViewModel(app) {
     private val store = Store(app)
     val attachments = Attachments(app)
-    private val writeLock = Mutex()
+    private val writeLock = StorageLock.mutex
     private var saveJob: Job? = null
+    private val writeVersion = AtomicLong(0)
+    var restoring by mutableStateOf(false)
+        private set
 
     var storageError by mutableStateOf(false)
         private set
@@ -110,7 +119,8 @@ class OktoViewModel(app: Application) : AndroidViewModel(app) {
                 onboarding.edit().putBoolean("shown", true).apply()
             }
             val snapshot = entries
-            launch(Dispatchers.IO) { attachments.cleanup(snapshot) }
+            val cleanupVersion = writeVersion.get()
+            launch(Dispatchers.IO) { writeLock.withLock { if (cleanupVersion == writeVersion.get()) attachments.cleanup(snapshot) } }
             if (cloud.signedIn) requestSync(500)
             while (true) {
                 delay(120_000)
@@ -157,10 +167,12 @@ class OktoViewModel(app: Application) : AndroidViewModel(app) {
         }
 
     fun newNote() {
+        if (restoring) return
         editing = Entry(id = newId(), type = EntryType.NOTE, cloudId = NoteSync.newCloudId())
     }
 
     fun newDiary(day: LocalDate = LocalDate.now(), mood: Int = -1) {
+        if (restoring) return
         val e = Entry(id = newId(), type = EntryType.DIARY, day = day.toEpochDay(), mood = mood)
         editing = e
         commit(e)
@@ -171,6 +183,7 @@ class OktoViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun quickMood(mood: Int) {
+        if (restoring) return
         val today = diary.firstOrNull { it.day == LocalDate.now().toEpochDay() }
         if (today == null) {
             newDiary(mood = mood)
@@ -182,6 +195,7 @@ class OktoViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun open(e: Entry) {
+        if (restoring) return
         editing = e
     }
 
@@ -190,6 +204,7 @@ class OktoViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun edit(transform: (Entry) -> Entry) {
+        if (restoring) return
         val cur = editing ?: return
         val updated = transform(cur).copy(updatedAt = System.currentTimeMillis())
         editing = updated
@@ -198,6 +213,7 @@ class OktoViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Копирует выбранные файлы в хранилище и прикрепляет их к открытой записи. */
     fun attach(uris: List<Uri>) {
+        if (restoring) return
         val id = editing?.id ?: return
         viewModelScope.launch {
             val imported = withContext(Dispatchers.IO) { uris.mapNotNull { attachments.import(it) } }
@@ -214,6 +230,7 @@ class OktoViewModel(app: Application) : AndroidViewModel(app) {
     ))
 
     fun delete(e: Entry) {
+        if (restoring) return
         val existed = entries.any { it.id == e.id }
         entries = entries.filterNot { it.id == e.id }
         if (editing?.id == e.id) editing = null
@@ -222,6 +239,7 @@ class OktoViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun undoDelete() {
+        if (restoring) return
         recentlyDeleted?.let { commit(it.copy(updatedAt = System.currentTimeMillis())) }
         recentlyDeleted = null
     }
@@ -231,6 +249,7 @@ class OktoViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun commit(e: Entry) {
+        if (restoring) return
         entries = when {
             e.isBlank -> entries.filterNot { it.id == e.id }
             entries.any { it.id == e.id } -> entries.map { if (it.id == e.id) e else it }
@@ -240,25 +259,68 @@ class OktoViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun persist(sync: Boolean = true) {
-        if (!loaded) return
+        if (!loaded || restoring) return
         saveJob?.cancel()
         val snapshot = entries
+        val version = writeVersion.incrementAndGet()
         saveJob = viewModelScope.launch(Dispatchers.IO) {
             delay(400)
-            writeLock.withLock { store.save(snapshot) }
+            writeLock.withLock { if (version == writeVersion.get()) store.save(snapshot) }
         }
         if (sync && cloud.signedIn) requestSync(5000)
+        DriveBackup.schedule(getApplication())
     }
 
     /** Немедленная запись на диск — вызывается, когда приложение уходит в фон. */
     fun flush() {
-        if (!loaded) return
+        if (!loaded || restoring) return
         saveJob?.cancel()
         val snapshot = entries
+        val version = writeVersion.incrementAndGet()
         viewModelScope.launch(Dispatchers.IO + NonCancellable) {
-            writeLock.withLock { store.save(snapshot) }
+            writeLock.withLock { if (version == writeVersion.get()) store.save(snapshot) }
         }
         if (cloud.signedIn) requestSync(0)
+        DriveBackup.schedule(getApplication())
+    }
+
+    /** Restore is additive: never replace an existing note, file or cloud document. */
+    fun restoreBackup(uri: Uri, onFinished: (Boolean, Int) -> Unit) {
+        if (restoring || !loaded || storageError || editing != null) { onFinished(false, 0); return }
+        restoring = true
+        saveJob?.cancel()
+        val generation = writeVersion.incrementAndGet()
+        viewModelScope.launch {
+            var restored = 0
+            val ok = try {
+                syncLock.withLock {
+                    val before = entries
+                    withContext(Dispatchers.IO + NonCancellable) {
+                        writeLock.withLock { if (generation == writeVersion.get()) store.save(before) }
+                    }
+                    val app = getApplication<Application>()
+                    val stage = withContext(Dispatchers.IO) {
+                        val input = app.contentResolver.openInputStream(uri) ?: throw IOException("Backup unavailable")
+                        BackupReader.read(input, app.cacheDir, store::deserialize)
+                    }
+                    stage.use {
+                        issuedIds.clear()
+                        val ids = stage.entries.map { freeId() }
+                        val current = entries
+                        val merged = withContext(Dispatchers.IO + NonCancellable) {
+                            writeLock.withLock { RestoreImporter.apply(stage, current, ids, File(app.filesDir, "attachments"), System.currentTimeMillis(), store::save) }
+                        }
+                        entries = merged
+                        restored = stage.entries.size
+                    }
+                }
+                true
+            } catch (_: Exception) { false }
+            restoring = false
+            if (ok && cloud.signedIn) requestSync(5000)
+            if (ok) DriveBackup.schedule(getApplication())
+            onFinished(ok, restored)
+        }
     }
 
     // ---------- Синхронизация с Okto ----------

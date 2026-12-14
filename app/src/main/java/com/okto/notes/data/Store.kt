@@ -14,8 +14,7 @@ class Store(context: Context) {
     fun load(): List<Entry>? {
         if (!file.exists() && !File(file.path + ".bak").exists()) return emptyList()
         return try {
-            val arr = JSONArray(String(AtomicFile(file).readFully(), Charsets.UTF_8))
-            List(arr.length()) { arr.getJSONObject(it).toEntry() }
+            deserialize(String(AtomicFile(file).readFully(), Charsets.UTF_8))
         } catch (e: Exception) {
             // Не теряем данные молча: сохраняем копию повреждённого файла.
             runCatching { file.copyTo(File(file.parentFile, "entries.corrupt.json"), overwrite = false) }
@@ -36,6 +35,11 @@ class Store(context: Context) {
     }
 
     fun serialize(entries: List<Entry>): String = JSONArray().also { arr -> entries.forEach { arr.put(it.toJson()) } }.toString()
+
+    fun deserialize(json: String): List<Entry> {
+        val arr = JSONArray(json)
+        return List(arr.length()) { arr.getJSONObject(it).toEntry() }
+    }
 
     private fun Entry.toJson() = JSONObject()
         .put("id", id)

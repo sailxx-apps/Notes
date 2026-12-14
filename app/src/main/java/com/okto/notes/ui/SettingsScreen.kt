@@ -1,7 +1,11 @@
 package com.okto.notes.ui
 
 import android.widget.Toast
+import android.accounts.AccountManager
+import android.app.Activity
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,6 +31,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -35,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.okto.notes.BuildConfig
 import com.okto.notes.SyncStatus
@@ -53,8 +60,11 @@ import com.okto.notes.data.Lang
 import com.okto.notes.data.ThemeMode
 import com.okto.notes.data.LocalBackup
 import com.okto.notes.data.Store
+import com.okto.notes.data.DriveBackup
+import com.google.android.gms.auth.api.identity.Identity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -66,7 +76,35 @@ fun SettingsScreen(vm: OktoViewModel) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
+    var confirmRestore by remember { mutableStateOf(false) }
+    var pendingAccount by rememberSaveable { mutableStateOf("") }
+    var driveAccount by remember { mutableStateOf(DriveBackup.email(context)) }
+    var driveError by remember { mutableStateOf("") }
+    var driveBusy by remember { mutableStateOf(false) }
+    var driveCopies by remember { mutableStateOf<List<DriveBackup.SavedCopy>?>(null) }
     val ru = s.lang == Lang.RU
+    val driveConsent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        val authorized = runCatching {
+            if (result.resultCode != Activity.RESULT_OK || result.data == null) false
+            else DriveBackup.granted(Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(result.data))
+        }.getOrDefault(false)
+        if (authorized && pendingAccount.isNotBlank()) { DriveBackup.enable(context, pendingAccount); driveAccount = pendingAccount; driveError = "" }
+        else driveError = if (ru) "Доступ к Диску не предоставлен" else "Drive access was not granted"
+    }
+    val chooseAccount = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val email = result.data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME).orEmpty()
+        if (result.resultCode == Activity.RESULT_OK && email.isNotBlank()) {
+            pendingAccount = email
+            scope.launch {
+                try {
+                    val authorization = Identity.getAuthorizationClient(context).authorize(DriveBackup.request(email)).await()
+                    if (authorization.hasResolution()) driveConsent.launch(IntentSenderRequest.Builder(requireNotNull(authorization.pendingIntent).intentSender).build())
+                    else if (DriveBackup.granted(authorization)) { DriveBackup.enable(context, email); driveAccount = email; driveError = "" }
+                    else driveError = if (ru) "Не удалось подключить Диск" else "Could not connect Drive"
+                } catch (_: Exception) { driveError = if (ru) "Не удалось подключить Диск" else "Could not connect Drive" }
+            }
+        }
+    }
     val backup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null && !saving) {
             if (!vm.loaded || vm.storageError) {
@@ -93,6 +131,53 @@ fun SettingsScreen(vm: OktoViewModel) {
             }
         }
     }
+    val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.restoreBackup(uri) { ok, count ->
+            Toast.makeText(context, if (ok) {
+                if (ru) "Восстановлено записей: $count" else "Restored entries: $count"
+            } else {
+                if (ru) "Не удалось восстановить копию. Существующие записи сохранены." else "Restore failed. Existing entries are unchanged."
+            }, Toast.LENGTH_LONG).show()
+        }
+    }
+    if (confirmRestore) {
+        AlertDialog(
+            onDismissRequest = { confirmRestore = false },
+            title = { Text(if (ru) "Восстановить копию?" else "Restore backup?") },
+            text = { Text(if (ru) "Записи и вложения будут добавлены отдельно. Текущие записи сохранятся; возможны дубликаты, которые синхронизируются с Okto." else "Notes and attachments will be added as copies. Current entries remain; duplicates may sync to Okto.") },
+            confirmButton = { TextButton(onClick = { confirmRestore = false; restore.launch(arrayOf("application/zip", "application/octet-stream")) }) { Text(if (ru) "Выбрать файл" else "Choose file") } },
+            dismissButton = { TextButton(onClick = { confirmRestore = false }) { Text(if (ru) "Отмена" else "Cancel") } },
+        )
+    }
+    driveCopies?.let { copies ->
+        AlertDialog(
+            onDismissRequest = { driveCopies = null },
+            title = { Text(if (ru) "Выберите копию" else "Choose a backup") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(if (ru) "Записи будут добавлены отдельно; текущие записи сохранятся. Возможны дубликаты." else "Entries are added as copies; current entries remain. Duplicates are possible.")
+                    if (copies.isEmpty()) Text(if (ru) "Копий пока нет" else "No backups found")
+                    copies.forEach { copy ->
+                        TextButton(onClick = {
+                            driveCopies = null
+                            driveBusy = true
+                            scope.launch {
+                                try {
+                                    val file = DriveBackup.download(context, copy)
+                                    vm.restoreBackup(Uri.fromFile(file)) { ok, count ->
+                                        file.delete()
+                                        driveBusy = false
+                                        Toast.makeText(context, if (ok) { if (ru) "Восстановлено записей: $count" else "Restored entries: $count" } else { if (ru) "Не удалось восстановить копию" else "Restore failed" }, Toast.LENGTH_LONG).show()
+                                    }
+                                } catch (_: Exception) { driveBusy = false; driveError = if (ru) "Не удалось скачать копию" else "Could not download backup" }
+                            }
+                        }) { Text(copy.createdAt.ifBlank { copy.name }) }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { driveCopies = null }) { Text(if (ru) "Отмена" else "Cancel") } },
+        )
+    }
 
     Column(
         Modifier
@@ -106,7 +191,7 @@ fun SettingsScreen(vm: OktoViewModel) {
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconBtn(Icons.AutoMirrored.Filled.ArrowBack, S.back, { vm.showSettings = false })
+            IconBtn(Icons.AutoMirrored.Filled.ArrowBack, S.back, { if (!vm.restoring) vm.showSettings = false })
             Spacer(Modifier.width(14.dp))
             Text(t.cap(S.settings), style = if (t.okto) t.keyLabel.copy(fontSize = 14.sp, letterSpacing = 2.sp) else t.h1.copy(fontSize = 26.sp))
         }
@@ -121,8 +206,29 @@ fun SettingsScreen(vm: OktoViewModel) {
             if (vm.cloudAvailable) SyncSection(vm)
 
             SectionTitle(if (ru) "Резервная копия" else "Backup", Modifier.padding(start = 4.dp, top = 12.dp))
+            Text(if (driveAccount.isBlank()) { if (ru) "Автоматическая копия на Google Диск выключена." else "Automatic Google Drive backup is off." } else { if (ru) "Google Диск: $driveAccount. Копии создаются при изменениях и периодически при наличии интернета." else "Google Drive: $driveAccount. Backups run after changes and periodically when online." }, style = t.bodyText, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp))
+            if (driveError.isNotBlank()) Text(driveError, style = t.bodyText, color = c.danger, modifier = Modifier.padding(horizontal = 4.dp))
+            if (driveAccount.isNotBlank() && DriveBackup.lastSuccess(context) == 0L) Text(if (ru) "Первая копия ещё не подтверждена." else "The first backup has not been confirmed yet.", style = t.bodyText, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp))
+            if (driveAccount.isNotBlank() && DriveBackup.lastSuccess(context) > 0) Text(if (ru) "Последняя копия: ${DateFormat.getDateTimeInstance().format(Date(DriveBackup.lastSuccess(context)))}" else "Last backup: ${DateFormat.getDateTimeInstance().format(Date(DriveBackup.lastSuccess(context)))}", style = t.bodyText, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp))
+            if (driveAccount.isNotBlank() && DriveBackup.lastFailure(context) > DriveBackup.lastSuccess(context)) Text(if (ru) "Последняя попытка не удалась. Проверьте интернет, доступ и место на Диске." else "The last attempt failed. Check the connection, access and Drive storage.", style = t.bodyText, color = c.danger, modifier = Modifier.padding(horizontal = 4.dp))
+            if (driveAccount.isNotBlank() && DriveBackup.needsAuthorization(context)) Text(if (ru) "Нужно снова разрешить доступ к Диску." else "Drive access needs to be authorized again.", style = t.bodyText, color = c.danger, modifier = Modifier.padding(horizontal = 4.dp))
+            Btn(if (driveAccount.isBlank()) { if (ru) "Подключить Google Диск" else "Connect Google Drive" } else { if (ru) "Сменить аккаунт Диска" else "Change Drive account" }, {
+                chooseAccount.launch(AccountManager.newChooseAccountIntent(null, null, arrayOf("com.google"), null, null, null, null))
+            })
+            if (driveAccount.isNotBlank()) Btn(if (ru) "Отключить автокопирование" else "Turn off automatic backup", { DriveBackup.disable(context); driveAccount = "" })
+            if (driveAccount.isNotBlank()) Btn(if (driveBusy) { if (ru) "Загрузка…" else "Loading…" } else { if (ru) "Восстановить с Диска" else "Restore from Drive" }, {
+                if (!driveBusy && !vm.restoring) {
+                    driveBusy = true
+                    scope.launch {
+                        try { driveCopies = DriveBackup.list(context); driveError = "" }
+                        catch (_: Exception) { driveError = if (ru) "Не удалось получить копии с Диска" else "Could not list Drive backups" }
+                        finally { driveBusy = false }
+                    }
+                }
+            })
             Text(if (ru) "Заметки и вложения сохраняются в ZIP без пароля. Выберите защищённое место." else "Notes and attachments are saved in an unencrypted ZIP. Choose a secure location.", style = t.bodyText, color = c.muted, modifier = Modifier.padding(horizontal = 4.dp))
             Btn(if (saving) { if (ru) "Сохранение…" else "Saving…" } else { if (ru) "Сохранить копию" else "Save backup" }, { if (!saving) backup.launch("okto-notes-${System.currentTimeMillis()}.zip") })
+            Btn(if (vm.restoring) { if (ru) "Восстановление…" else "Restoring…" } else { if (ru) "Восстановить копию" else "Restore backup" }, { if (!vm.restoring && !saving) confirmRestore = true })
 
             SectionTitle(S.theme, Modifier.padding(start = 4.dp, top = 12.dp))
             Row(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

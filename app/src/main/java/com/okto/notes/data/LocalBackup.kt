@@ -10,7 +10,7 @@ import java.util.zip.ZipOutputStream
 object LocalBackup {
     fun write(output: OutputStream, entriesJson: String, entries: List<Entry>, attachmentsDir: File) {
         val diskFiles = attachmentsDir.listFiles() ?: if (!attachmentsDir.exists()) emptyArray() else throw IOException("Cannot list attachments")
-        val names = (diskFiles.map { it.name } + entries.flatMap { it.attachments }.map { it.file }).distinct()
+        val names = (diskFiles.map { it.name } + entries.flatMap { it.attachments }.map { it.file }).distinct().sorted()
         val files = names.map { name ->
             if (name.isBlank() || name == "." || name == ".." || name.contains('/') || name.contains('\\')) throw IOException("Invalid attachment name")
             val file = File(attachmentsDir, name)
@@ -18,11 +18,11 @@ object LocalBackup {
             name to file
         }
         ZipOutputStream(output).use { zip ->
-            zip.putNextEntry(ZipEntry("entries.json"))
+            zip.putNextEntry(ZipEntry("entries.json").apply { time = 0 })
             zip.write(entriesJson.toByteArray(Charsets.UTF_8))
             zip.closeEntry()
             files.forEach { (name, file) ->
-                zip.putNextEntry(ZipEntry("attachments/$name"))
+                zip.putNextEntry(ZipEntry("attachments/$name").apply { time = 0 })
                 file.inputStream().use { it.copyTo(zip) }
                 zip.closeEntry()
             }

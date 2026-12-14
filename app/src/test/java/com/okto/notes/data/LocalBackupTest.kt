@@ -44,4 +44,12 @@ class LocalBackupTest {
         val note = Entry(id = 3, type = EntryType.NOTE, attachments = listOf(Attachment("../secret", "name", "text/plain", 1)))
         try { LocalBackup.write(ByteArrayOutputStream(), "[]", listOf(note), temp.root); fail("Expected failure") } catch (_: IOException) { }
     }
+
+    @Test fun unchangedSnapshotProducesIdenticalBytes() {
+        val dir = temp.newFolder("deterministic")
+        dir.resolve("file-1").writeText("file content")
+        val note = Entry(id = 1, type = EntryType.NOTE, attachments = listOf(Attachment("file-1", "name", "text/plain", 12)))
+        fun snapshot(): ByteArray = ByteArrayOutputStream().also { LocalBackup.write(it, "[{\"id\":1}]", listOf(note), dir) }.toByteArray()
+        assertArrayEquals(snapshot(), snapshot())
+    }
 }
