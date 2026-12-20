@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Application
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -54,6 +55,9 @@ class OktoViewModel(app: Application) : AndroidViewModel(app) {
     private var saveJob: Job? = null
     private val writeVersion = AtomicLong(0)
     var restoring by mutableStateOf(false)
+        private set
+
+    var saveFailed by mutableStateOf(false)
         private set
 
     var storageError by mutableStateOf(false)
@@ -144,13 +148,15 @@ class OktoViewModel(app: Application) : AndroidViewModel(app) {
         settingsStore.save(settings)
     }
 
-    val notes: List<Entry>
-        get() = entries.filter { it.type == EntryType.NOTE }
+    val notes: List<Entry> by derivedStateOf {
+        entries.filter { it.type == EntryType.NOTE }
             .sortedWith(compareByDescending<Entry> { it.pinned }.thenByDescending { it.updatedAt })
+    }
 
-    val diary: List<Entry>
-        get() = entries.filter { it.type == EntryType.DIARY }
+    val diary: List<Entry> by derivedStateOf {
+        entries.filter { it.type == EntryType.DIARY }
             .sortedWith(compareByDescending<Entry> { it.day }.thenByDescending { it.createdAt })
+    }
 
     /** Количество дней подряд с записями (сегодня ещё можно успеть написать). */
     val streak: Int
@@ -265,10 +271,22 @@ class OktoViewModel(app: Application) : AndroidViewModel(app) {
         val version = writeVersion.incrementAndGet()
         saveJob = viewModelScope.launch(Dispatchers.IO) {
             delay(400)
-            writeLock.withLock { if (version == writeVersion.get()) store.save(snapshot) }
+            saveSnapshot(snapshot, version)
         }
         if (sync && cloud.signedIn) requestSync(5000)
         DriveBackup.schedule(getApplication())
+    }
+
+    private suspend fun saveSnapshot(snapshot: List<Entry>, version: Long) {
+        val success = try {
+            writeLock.withLock { if (version == writeVersion.get()) store.save(snapshot) }
+            true
+        } catch (_: IOException) {
+            false
+        }
+        withContext(Dispatchers.Main) {
+            if (version == writeVersion.get()) saveFailed = !success
+        }
     }
 
     /** Немедленная запись на диск — вызывается, когда приложение уходит в фон. */
@@ -278,7 +296,7 @@ class OktoViewModel(app: Application) : AndroidViewModel(app) {
         val snapshot = entries
         val version = writeVersion.incrementAndGet()
         viewModelScope.launch(Dispatchers.IO + NonCancellable) {
-            writeLock.withLock { if (version == writeVersion.get()) store.save(snapshot) }
+            saveSnapshot(snapshot, version)
         }
         if (cloud.signedIn) requestSync(0)
         DriveBackup.schedule(getApplication())

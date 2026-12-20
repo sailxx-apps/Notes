@@ -72,6 +72,9 @@ abstract class Strings {
     abstract val title: String
     abstract val diaryHint: String
     abstract val noteHint: String
+    abstract val saveFailed: String
+    abstract val appearance: String
+    abstract val syncReady: String
     abstract fun saved(time: String): String
     abstract fun words(n: Int): String
     abstract fun wordsCaps(n: Int): String
@@ -188,6 +191,9 @@ object RuStrings : Strings() {
     override val title = "Заголовок"
     override val diaryHint = "Что сегодня произошло? О чём думаешь?"
     override val noteHint = "Начни писать…"
+    override val saveFailed = "Не удалось сохранить"
+    override val appearance = "Оформление"
+    override val syncReady = "Аккаунт подключён"
     override fun saved(time: String) = "Сохранено · $time"
     override fun words(n: Int) = "$n " + ru(n, "слово", "слова", "слов")
     override fun wordsCaps(n: Int) = "${n.toString().padStart(3, '0')} СЛОВ"
@@ -242,7 +248,7 @@ object RuStrings : Strings() {
     override val syncOffline = "Нет сети — заметки синхронизируются позже"
     override val syncSignedOut = "Вход устарел — войдите снова"
     override val syncNote = "Вложения в Okto не передаются: файлы остаются на устройстве, где их добавили."
-    override fun aboutText(version: String) = "Okto Notes $version · заметки и дневник хранятся на этом устройстве; заметки синхронизируются с Okto, только если вы войдёте в аккаунт."
+    override fun aboutText(version: String) = "Notes · $version"
 
     /** Русское окончание по числу: 1 день, 2 дня, 5 дней. */
     private fun ru(n: Int, one: String, few: String, many: String): String {
@@ -320,6 +326,9 @@ object EnStrings : Strings() {
     override val title = "Title"
     override val diaryHint = "What happened today? What's on your mind?"
     override val noteHint = "Start writing…"
+    override val saveFailed = "Couldn't save"
+    override val appearance = "Appearance"
+    override val syncReady = "Account connected"
     override fun saved(time: String) = "Saved · $time"
     override fun words(n: Int) = "$n " + if (n == 1) "word" else "words"
     override fun wordsCaps(n: Int) = "${n.toString().padStart(3, '0')} WORDS"
@@ -374,7 +383,7 @@ object EnStrings : Strings() {
     override val syncOffline = "No network — notes will sync later"
     override val syncSignedOut = "Sign-in expired — please sign in again"
     override val syncNote = "Attachments are not sent to Okto: files stay on the device where they were added."
-    override fun aboutText(version: String) = "Okto Notes $version · notes and diary are stored on this device; notes sync with Okto only if you sign in."
+    override fun aboutText(version: String) = "Notes · $version"
 }
 
 fun stringsFor(lang: Lang): Strings = when (lang) {

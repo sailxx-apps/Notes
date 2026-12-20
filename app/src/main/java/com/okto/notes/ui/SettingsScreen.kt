@@ -13,6 +13,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -193,7 +201,7 @@ fun SettingsScreen(vm: OktoViewModel) {
         ) {
             IconBtn(Icons.AutoMirrored.Filled.ArrowBack, S.back, { if (!vm.restoring) vm.showSettings = false })
             Spacer(Modifier.width(14.dp))
-            Text(t.cap(S.settings), style = if (t.okto) t.keyLabel.copy(fontSize = 14.sp, letterSpacing = 2.sp) else t.h1.copy(fontSize = 26.sp))
+            Text(t.cap(S.settings), style = t.keyLabel.copy(fontSize = 14.sp, letterSpacing = 2.sp), color = c.onBg)
         }
 
         Column(
@@ -203,6 +211,11 @@ fun SettingsScreen(vm: OktoViewModel) {
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            SettingsGroup(S.appearance) {
+                SettingChoices(S.theme, listOf(S.themeSystem to ThemeMode.SYSTEM, S.light to ThemeMode.LIGHT, S.dark to ThemeMode.DARK), s.mode) { mode -> vm.updateSettings { it.copy(mode = mode) } }
+                SettingChoices(S.language, listOf("Русский" to Lang.RU, "English" to Lang.EN), s.lang) { lang -> vm.updateSettings { it.copy(lang = lang) } }
+            }
+
             if (vm.cloudAvailable) SyncSection(vm)
 
             SectionTitle(if (ru) "Резервная копия" else "Backup", Modifier.padding(start = 4.dp, top = 12.dp))
@@ -230,20 +243,6 @@ fun SettingsScreen(vm: OktoViewModel) {
             Btn(if (saving) { if (ru) "Сохранение…" else "Saving…" } else { if (ru) "Сохранить копию" else "Save backup" }, { if (!saving) backup.launch("okto-notes-${System.currentTimeMillis()}.zip") })
             Btn(if (vm.restoring) { if (ru) "Восстановление…" else "Restoring…" } else { if (ru) "Восстановить копию" else "Restore backup" }, { if (!vm.restoring && !saving) confirmRestore = true })
 
-            SectionTitle(S.theme, Modifier.padding(start = 4.dp, top = 12.dp))
-            Row(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip(S.themeSystem, s.mode == ThemeMode.SYSTEM) { vm.updateSettings { it.copy(mode = ThemeMode.SYSTEM) } }
-                Chip(S.light, s.mode == ThemeMode.LIGHT) { vm.updateSettings { it.copy(mode = ThemeMode.LIGHT) } }
-                Chip(S.dark, s.mode == ThemeMode.DARK) { vm.updateSettings { it.copy(mode = ThemeMode.DARK) } }
-            }
-
-            SectionTitle(S.language, Modifier.padding(start = 4.dp, top = 12.dp))
-            Row(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Названия языков — всегда на самих языках, чтобы свой находился в любом интерфейсе.
-                Chip("Русский", s.lang == Lang.RU) { vm.updateSettings { it.copy(lang = Lang.RU) } }
-                Chip("English", s.lang == Lang.EN) { vm.updateSettings { it.copy(lang = Lang.EN) } }
-            }
-
             SectionTitle(S.about, Modifier.padding(start = 4.dp, top = 12.dp))
             Text(
                 S.aboutText(BuildConfig.VERSION_NAME),
@@ -260,7 +259,7 @@ fun SettingsScreen(vm: OktoViewModel) {
 private fun SyncSection(vm: OktoViewModel) {
     val t = T
     val c = t.c
-    val shape = RoundedCornerShape(if (t.okto) 12.dp else 24.dp)
+    val shape = RoundedCornerShape(12.dp)
     val status = vm.syncStatus
     val signedIn = status != SyncStatus.OFF
     SectionTitle(S.syncTitle, Modifier.padding(start = 4.dp, top = 12.dp))
@@ -297,11 +296,56 @@ private fun SyncSection(vm: OktoViewModel) {
 }
 
 @Composable
-private fun Label(text: String) {
-    val t = T
-    if (t.okto) {
-        Text(text.uppercase(), fontFamily = JbMono, fontSize = 11.sp, letterSpacing = 1.4.sp, color = t.c.muted)
-    } else {
-        Text(text, fontFamily = Nunito, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = t.c.onBg)
+private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle(title, Modifier.padding(start = 4.dp))
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.surface).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun <V> SettingChoices(label: String, options: List<Pair<String, V>>, value: V, onSelect: (V) -> Unit) {
+    val c = C
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, style = T.cardTitle, color = c.onBg)
+        Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            options.forEach { (text, option) ->
+                val active = option == value
+                KeySurface(
+                    { onSelect(option) },
+                    Modifier.weight(1f).heightIn(min = 48.dp).semantics {
+                        selected = active
+                        role = Role.RadioButton
+                    },
+                    bg = if (active) c.primary else c.key,
+                    pressed = active,
+                ) {
+                    Text(text, style = T.bodyText, textAlign = TextAlign.Center,
+                        color = if (active) c.onPrimary else c.keyInk,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsAction(label: String, modifier: Modifier, primary: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    val c = C
+    KeySurface(
+        if (enabled) onClick else null,
+        modifier.heightIn(min = 48.dp),
+        bg = if (primary && enabled) c.primary else c.key,
+    ) {
+        Text(
+            label, style = T.bodyText,
+            color = if (!enabled) c.muted else if (primary) c.onPrimary else c.keyInk,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+        )
     }
 }

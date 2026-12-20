@@ -8,7 +8,6 @@ import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +17,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,13 +67,13 @@ private fun open(context: Context, file: File, a: Attachment, noApp: String) {
 /** Декодирует уменьшенную копию картинки, чтобы не держать в памяти оригинал. */
 @Composable
 private fun rememberThumb(file: File, target: Int): ImageBitmap? {
-    val bmp by produceState<ImageBitmap?>(null, file) {
+    val bmp by produceState<ImageBitmap?>(null, file, target) {
         value = withContext(Dispatchers.IO) {
             runCatching {
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeFile(file.path, bounds)
                 var sample = 1
-                while (bounds.outWidth / (sample * 2) >= target && bounds.outHeight / (sample * 2) >= target) sample *= 2
+                while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= target) sample *= 2
                 BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
             }.getOrNull()
         }
@@ -88,15 +89,14 @@ fun AttachmentsView(items: List<Attachment>, vm: OktoViewModel, fg: Color, muted
     val c = t.c
     val context = LocalContext.current
     val noApp = S.noAppToOpen
-    val radius = if (t.okto) 10.dp else 18.dp
+    val radius = 10.dp
     val shape = RoundedCornerShape(radius)
-    val photos = items.filter { it.isImage }
-    val files = items.filterNot { it.isImage }
+    val (photos, files) = remember(items) { items.partition { it.isImage } }
 
     Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (photos.isNotEmpty()) {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                photos.forEach { a ->
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(photos, key = { it.file }) { a ->
                     val f = vm.attachments.file(a)
                     val thumb = rememberThumb(f, 480)
                     Box(
