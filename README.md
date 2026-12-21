@@ -1,6 +1,7 @@
+**English** · [العربية](README.ar.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Čeština](README.cs.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Ελληνικά](README.el.md) · [Bahasa Indonesia](README.id.md) · [Gaeilge](README.ga.md) · [Italiano](README.it.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Polski](README.pl.md) · [Română](README.ro.md) · [Русский](README.ru.md) · [Español](README.es.md) · [Українська](README.uk.md) · [اردو](README.ur.md) · [ئۇيغۇرچە](README.ug.md) · [Tiếng Việt](README.vi.md) · [Português](README.pt.md) · [Türkçe](README.tr.md)
+
 <div align="center">
 
-[Русский](README.ru.md) · **English** · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Türkçe](README.tr.md) · [Українська](README.uk.md) · [Polski](README.pl.md)
 
 <br>
 
@@ -31,7 +32,7 @@ Autosave on every letter — there is no “Save” button. Quick inserts: `• 
 
 ### 🔒 Privacy
 
-Everything is stored only in the phone’s internal storage. The only permission is **internet**, used solely for the optional sync of notes with Okto through your Google account. The diary never leaves the phone. If you don’t sign in, the app sends nothing.
+Entries are stored locally. You can sign in to the same Okto account using your email and password to sync notes. Diary entries and file contents stay local. [Privacy policy](https://sailxx-apps.github.io/Okto/privacy.html#en-notes).
 
 </details>
 

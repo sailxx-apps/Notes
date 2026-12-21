@@ -1,6 +1,7 @@
+[English](README.md) · [العربية](README.ar.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [Čeština](README.cs.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Ελληνικά](README.el.md) · [Bahasa Indonesia](README.id.md) · [Gaeilge](README.ga.md) · [Italiano](README.it.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Polski](README.pl.md) · [Română](README.ro.md) · **Русский** · [Español](README.es.md) · [Українська](README.uk.md) · [اردو](README.ur.md) · [ئۇيغۇرچە](README.ug.md) · [Tiếng Việt](README.vi.md) · [Português](README.pt.md) · [Türkçe](README.tr.md)
+
 <div align="center">
 
-**Русский** · [English](README.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Italiano](README.it.md) · [Türkçe](README.tr.md) · [Українська](README.uk.md) · [Polski](README.pl.md)
 
 <br>
 
@@ -33,7 +34,7 @@
 
 ### 🔒 Приватность
 
-Всё хранится только во внутренней памяти телефона. Единственное разрешение — **интернет**, и нужно оно только для необязательной синхронизации заметок с Okto через Google-аккаунт. Дневник в облако не уходит. Не войдёте в аккаунт — приложение ничего не отправляет.
+Записи хранятся на устройстве. Для синхронизации заметок можно войти в общий аккаунт Okto по email и паролю. Записи дневника и содержимое файлов остаются на устройстве. [Политика конфиденциальности](https://sailxx-apps.github.io/Okto/privacy.html#ru-notes).
 
 </details>
 

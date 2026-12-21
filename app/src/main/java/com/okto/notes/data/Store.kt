@@ -5,38 +5,40 @@ import android.util.AtomicFile
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 
 /** Хранит все записи в одном JSON-файле во внутренней памяти приложения. */
 class Store(context: Context) {
     private val file = File(context.filesDir, "entries.json")
-    private val atomic = AtomicFile(file)
-    private val corrupt = File(context.filesDir, "entries.corrupt.json")
-    val canCleanupAttachments: Boolean get() = !corrupt.exists()
 
-    fun load(): List<Entry> {
+    fun load(): List<Entry>? {
+        if (!file.exists() && !File(file.path + ".bak").exists()) return emptyList()
         return try {
-            val arr = JSONArray(atomic.readFully().toString(Charsets.UTF_8))
-            List(arr.length()) { arr.getJSONObject(it).toEntry() }
-        } catch (_: java.io.FileNotFoundException) {
-            emptyList()
+            deserialize(String(AtomicFile(file).readFully(), Charsets.UTF_8))
         } catch (e: Exception) {
             // Не теряем данные молча: сохраняем копию повреждённого файла.
-            file.copyTo(corrupt, overwrite = true)
-            emptyList()
+            runCatching { file.copyTo(File(file.parentFile, "entries.corrupt.json"), overwrite = false) }
+            null
         }
     }
 
     fun save(entries: List<Entry>) {
-        val arr = JSONArray()
-        entries.forEach { arr.put(it.toJson()) }
-        val stream = atomic.startWrite()
+        val atomic = AtomicFile(file)
+        val output = atomic.startWrite()
         try {
-            stream.write(arr.toString().toByteArray(Charsets.UTF_8))
-            atomic.finishWrite(stream)
-        } catch (e: Exception) {
-            atomic.failWrite(stream)
+            output.write(serialize(entries).toByteArray(Charsets.UTF_8))
+            atomic.finishWrite(output)
+        } catch (e: IOException) {
+            atomic.failWrite(output)
             throw e
         }
+    }
+
+    fun serialize(entries: List<Entry>): String = JSONArray().also { arr -> entries.forEach { arr.put(it.toJson()) } }.toString()
+
+    fun deserialize(json: String): List<Entry> {
+        val arr = JSONArray(json)
+        return List(arr.length()) { arr.getJSONObject(it).toEntry() }
     }
 
     private fun Entry.toJson() = JSONObject()

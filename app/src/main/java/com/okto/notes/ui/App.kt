@@ -37,6 +37,7 @@ private enum class Screen { HOME, EDITOR, SETTINGS }
 
 @Composable
 fun App(vm: OktoViewModel) {
+    if (vm.showAccount) AccountDialog(vm)
     LaunchedEffect(vm.settings.hiddenSections, vm.settings.dockOrder, vm.tab) {
         fun DockItem.tabOrNull() = when (this) {
             DockItem.NOTES -> Tab.NOTES; DockItem.DIARY -> Tab.DIARY

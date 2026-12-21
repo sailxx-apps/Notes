@@ -18,8 +18,8 @@ android {
         applicationId = "com.okto.notes"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "1.11"
+        versionCode = 19
+        versionName = "1.18"
         buildConfigField("String", "FIREBASE_API_KEY", cfg("firebase.apiKey"))
         buildConfigField("String", "FIREBASE_PROJECT_ID", cfg("firebase.projectId"))
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", cfg("google.webClientId"))
@@ -62,6 +62,8 @@ kotlin {
 }
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.17")
     val bom = platform("androidx.compose:compose-bom:2025.04.01")
     implementation(bom)
     implementation("androidx.core:core-ktx:1.15.0")
@@ -75,4 +77,7 @@ dependencies {
     implementation("androidx.credentials:credentials:1.3.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+    implementation("com.google.android.gms:play-services-auth:21.3.0")
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
 }
