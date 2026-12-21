@@ -1,6 +1,7 @@
 package com.okto.notes
 
 import android.graphics.Color
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -25,6 +26,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         vm = ViewModelProvider(this)[OktoViewModel::class.java]
+        if (intent?.getBooleanExtra("open_workouts", false) == true) vm.tab = Tab.WORKOUTS
         setContent {
             val dark = when (vm.settings.mode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
@@ -45,6 +47,11 @@ class MainActivity : ComponentActivity() {
             }
             OktoTheme(theme, stringsFor(vm.settings.lang)) { App(vm) }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra("open_workouts", false)) vm.tab = Tab.WORKOUTS
     }
 
     override fun onStart() {

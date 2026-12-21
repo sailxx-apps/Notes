@@ -4,11 +4,10 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -22,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.dp
 import com.okto.notes.OktoViewModel
 import com.okto.notes.Tab
+import com.okto.notes.data.DockItem
 import com.okto.notes.data.Entry
 import kotlinx.coroutines.delay
 
@@ -36,6 +37,14 @@ private enum class Screen { HOME, EDITOR, SETTINGS }
 
 @Composable
 fun App(vm: OktoViewModel) {
+    LaunchedEffect(vm.settings.hiddenSections, vm.settings.dockOrder, vm.tab) {
+        fun DockItem.tabOrNull() = when (this) {
+            DockItem.NOTES -> Tab.NOTES; DockItem.DIARY -> Tab.DIARY
+            DockItem.WORKOUTS -> Tab.WORKOUTS; DockItem.ADD -> null
+        }
+        val visible = vm.settings.dockOrder.filter { it !in vm.settings.hiddenSections }.mapNotNull { it.tabOrNull() }
+        if (vm.tab !in visible) vm.tab = visible.firstOrNull() ?: Tab.NOTES
+    }
     val editing = vm.editing
     // Держим последнюю открытую запись, чтобы редактор доиграл анимацию закрытия.
     var lastEditing by remember { mutableStateOf<Entry?>(null) }
@@ -46,6 +55,7 @@ fun App(vm: OktoViewModel) {
         vm.showSettings -> Screen.SETTINGS
         else -> Screen.HOME
     }
+    val screenState = rememberSaveableStateHolder()
 
     BackHandler(enabled = screen != Screen.HOME) {
         if (editing != null) vm.closeEditor() else vm.showSettings = false
@@ -54,11 +64,7 @@ fun App(vm: OktoViewModel) {
     AnimatedContent(
         targetState = screen,
         transitionSpec = {
-            if (targetState != Screen.HOME) {
-                (fadeIn(tween(220)) + scaleIn(tween(260), initialScale = 0.94f)) togetherWith fadeOut(tween(160))
-            } else {
-                fadeIn(tween(220)) togetherWith (fadeOut(tween(180)) + scaleOut(tween(220), targetScale = 0.94f))
-            }
+            fadeIn(tween(150, easing = LinearOutSlowInEasing)) togetherWith fadeOut(tween(100))
         },
         modifier = Modifier
             .fillMaxSize()
@@ -71,7 +77,7 @@ fun App(vm: OktoViewModel) {
         when (s) {
             Screen.EDITOR -> (vm.editing ?: lastEditing)?.let { EditorScreen(it, vm) }
             Screen.SETTINGS -> SettingsScreen(vm)
-            Screen.HOME -> HomeScreen(vm)
+            Screen.HOME -> screenState.SaveableStateProvider(Screen.HOME.name) { HomeScreen(vm) }
         }
     }
 }
@@ -79,6 +85,7 @@ fun App(vm: OktoViewModel) {
 @Composable
 private fun HomeScreen(vm: OktoViewModel) {
     val t = T
+    val tabState = rememberSaveableStateHolder()
     Box(
         Modifier
             .fillMaxSize()
@@ -86,24 +93,20 @@ private fun HomeScreen(vm: OktoViewModel) {
     ) {
         Crossfade(
             targetState = vm.tab,
+            animationSpec = tween(140, easing = LinearOutSlowInEasing),
             label = "tab",
         ) { tab ->
-            when (tab) {
-                Tab.NOTES -> NotesTab(vm)
-                Tab.DIARY -> DiaryTab(vm)
+            tabState.SaveableStateProvider(tab.name) {
+                when (tab) {
+                    Tab.NOTES -> NotesTab(vm)
+                    Tab.DIARY -> DiaryTab(vm)
+                    Tab.WORKOUTS -> WorkoutsTab(vm)
+                }
             }
         }
 
-        val onAdd = { if (vm.tab == Tab.NOTES) vm.newNote() else vm.newDiary() }
-        NavBar(vm.tab, { vm.tab = it }, onAdd, Modifier.align(Alignment.BottomCenter))
-        if (!t.okto) {
-            ExtendedFab(
-                if (vm.tab == Tab.NOTES) S.newNote else S.newEntry, onAdd,
-                Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 16.dp, bottom = 96.dp),
-            )
-        }
+        val onAdd = { when (vm.tab) { Tab.NOTES -> vm.newNote(); Tab.DIARY -> vm.newDiary(); Tab.WORKOUTS -> { vm.workoutAddRequested = true } } }
+        NavBar(vm.tab, { vm.tab = it }, onAdd, vm.settings.showNavLabels, vm.settings.dockOrder.filter { it !in vm.settings.hiddenSections }, Modifier.align(Alignment.BottomCenter))
 
         val deleted = vm.recentlyDeleted
         LaunchedEffect(deleted) {
@@ -114,11 +117,11 @@ private fun HomeScreen(vm: OktoViewModel) {
         }
         AnimatedVisibility(
             visible = deleted != null,
-            enter = slideInVertically { it } + fadeIn(),
-            exit = slideOutVertically { it } + fadeOut(),
+            enter = slideInVertically(tween(160, easing = LinearOutSlowInEasing)) { it / 3 } + fadeIn(tween(120)),
+            exit = slideOutVertically(tween(120)) { it / 3 } + fadeOut(tween(100)),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = if (t.okto) 100.dp else 172.dp),
+                .padding(bottom = 100.dp),
         ) {
             UndoBar(onUndo = vm::undoDelete)
         }

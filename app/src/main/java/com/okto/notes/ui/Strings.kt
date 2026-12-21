@@ -73,6 +73,7 @@ abstract class Strings {
     abstract val diaryHint: String
     abstract val noteHint: String
     abstract fun saved(time: String): String
+    abstract val saveFailed: String
     abstract fun words(n: Int): String
     abstract fun wordsCaps(n: Int): String
     abstract val toolList: String
@@ -84,6 +85,17 @@ abstract class Strings {
     abstract val noAppToOpen: String
 
     // Настройки
+    abstract val appearance: String
+    abstract val navigationBar: String
+    abstract val iconsAndText: String
+    abstract val iconsOnly: String
+    abstract val diaryWidgets: String
+    abstract val widgetOrderHint: String
+    abstract val dockOrder: String
+    abstract val dockOrderHint: String
+    abstract val dockCreate: String
+    abstract fun moveUp(name: String): String
+    abstract fun moveDown(name: String): String
     abstract val theme: String
     abstract val themeSystem: String
     abstract val mode: String
@@ -100,7 +112,7 @@ abstract class Strings {
     abstract val syncSignOut: String
     abstract val syncNow: String
     abstract val syncing: String
-    abstract fun syncedAs(email: String): String
+    abstract val syncReady: String
     abstract fun syncedAt(time: String): String
     abstract val syncFailed: String
     abstract val syncOffline: String
@@ -174,6 +186,7 @@ object RuStrings : Strings() {
     override val diaryHint = "Что сегодня произошло? О чём думаешь?"
     override val noteHint = "Начни писать…"
     override fun saved(time: String) = "Сохранено · $time"
+    override val saveFailed = "Не удалось сохранить"
     override fun words(n: Int) = "$n " + ru(n, "слово", "слова", "слов")
     override fun wordsCaps(n: Int) = "${n.toString().padStart(3, '0')} СЛОВ"
     override val toolList = "• Список"
@@ -184,6 +197,17 @@ object RuStrings : Strings() {
     override val attachFailed = "Не удалось прикрепить файл"
     override val noAppToOpen = "Нет приложения для открытия файла"
 
+    override val appearance = "Оформление"
+    override val navigationBar = "Нижняя панель"
+    override val iconsAndText = "Иконки и текст"
+    override val iconsOnly = "Только иконки"
+    override val diaryWidgets = "Виджеты дневника"
+    override val widgetOrderHint = "Нажмите — скрыть, тяните — порядок"
+    override val dockOrder = "Порядок кнопок"
+    override val dockOrderHint = "Перетащите значки в нужном порядке"
+    override val dockCreate = "Создание"
+    override fun moveUp(name: String) = "Переместить $name влево"
+    override fun moveDown(name: String) = "Переместить $name вправо"
     override val theme = "Тема"
     override val themeSystem = "Системная"
     override val mode = "Режим"
@@ -195,18 +219,18 @@ object RuStrings : Strings() {
     override val language = "Язык"
     override val about = "О приложении"
     override val syncTitle = "Синхронизация с Okto"
-    override val syncSub = "Заметки появятся в Okto и обратно через ваш Google-аккаунт. Дневник остаётся только на этом устройстве."
+    override val syncSub = "Войдите через Google, чтобы заметки были доступны и в Okto. Дневник и вложения остаются на устройстве."
     override val syncSignIn = "Войти через Google"
     override val syncSignOut = "Выйти"
     override val syncNow = "Синхронизировать"
     override val syncing = "Синхронизация…"
-    override fun syncedAs(email: String) = if (email.isEmpty()) "Аккаунт Google подключён" else "Аккаунт: $email"
+    override val syncReady = "Аккаунт подключён"
     override fun syncedAt(time: String) = "Синхронизировано в $time"
-    override val syncFailed = "Не удалось синхронизировать. Попробуем позже"
-    override val syncOffline = "Нет сети — заметки синхронизируются позже"
+    override val syncFailed = "Ошибка синхронизации"
+    override val syncOffline = "Нет сети. Повторим позже."
     override val syncSignedOut = "Вход устарел — войдите снова"
-    override val syncNote = "Вложения в Okto не передаются: файлы остаются на устройстве, где их добавили."
-    override fun aboutText(version: String) = "Okto Notes $version · заметки и дневник хранятся на этом устройстве; заметки синхронизируются с Okto, только если вы войдёте в аккаунт."
+    override val syncNote = "Заметки синхронизируются с Okto. Дневник и вложения остаются на устройстве."
+    override fun aboutText(version: String) = "Notes · $version"
 
     /** Русское окончание по числу: 1 день, 2 дня, 5 дней. */
     private fun ru(n: Int, one: String, few: String, many: String): String {
@@ -285,6 +309,7 @@ object EnStrings : Strings() {
     override val diaryHint = "What happened today? What's on your mind?"
     override val noteHint = "Start writing…"
     override fun saved(time: String) = "Saved · $time"
+    override val saveFailed = "Couldn't save"
     override fun words(n: Int) = "$n " + if (n == 1) "word" else "words"
     override fun wordsCaps(n: Int) = "${n.toString().padStart(3, '0')} WORDS"
     override val toolList = "• List"
@@ -295,6 +320,17 @@ object EnStrings : Strings() {
     override val attachFailed = "Couldn't attach the file"
     override val noAppToOpen = "No app to open this file"
 
+    override val appearance = "Appearance"
+    override val navigationBar = "Bottom bar"
+    override val iconsAndText = "Icons and text"
+    override val iconsOnly = "Icons only"
+    override val diaryWidgets = "Diary widgets"
+    override val widgetOrderHint = "Tap to hide, drag to reorder"
+    override val dockOrder = "Button order"
+    override val dockOrderHint = "Drag icons into the order you want"
+    override val dockCreate = "Create"
+    override fun moveUp(name: String) = "Move $name left"
+    override fun moveDown(name: String) = "Move $name right"
     override val theme = "Theme"
     override val themeSystem = "System"
     override val mode = "Mode"
@@ -306,18 +342,18 @@ object EnStrings : Strings() {
     override val language = "Language"
     override val about = "About"
     override val syncTitle = "Sync with Okto"
-    override val syncSub = "Notes appear in Okto and back through your Google account. The diary stays on this device only."
+    override val syncSub = "Sign in with Google to access your notes in Okto. The diary and attachments stay on this device."
     override val syncSignIn = "Sign in with Google"
     override val syncSignOut = "Sign out"
     override val syncNow = "Sync now"
     override val syncing = "Syncing…"
-    override fun syncedAs(email: String) = if (email.isEmpty()) "Google account connected" else "Account: $email"
+    override val syncReady = "Account connected"
     override fun syncedAt(time: String) = "Synced at $time"
-    override val syncFailed = "Couldn't sync. Will try again later"
-    override val syncOffline = "No network — notes will sync later"
+    override val syncFailed = "Sync failed"
+    override val syncOffline = "Offline. Will sync later."
     override val syncSignedOut = "Sign-in expired — please sign in again"
-    override val syncNote = "Attachments are not sent to Okto: files stay on the device where they were added."
-    override fun aboutText(version: String) = "Okto Notes $version · notes and diary are stored on this device; notes sync with Okto only if you sign in."
+    override val syncNote = "Notes sync with Okto. The diary and attachments stay on this device."
+    override fun aboutText(version: String) = "Notes · $version"
 }
 
 fun stringsFor(lang: Lang): Strings = when (lang) {

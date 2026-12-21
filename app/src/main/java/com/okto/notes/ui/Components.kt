@@ -1,5 +1,8 @@
 package com.okto.notes.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,7 +26,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Search
@@ -42,6 +44,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -51,10 +56,20 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.okto.notes.Tab
+import com.okto.notes.data.DockItem
 import java.time.LocalDateTime
 
+internal val WorkoutIcon = ImageVector.Builder("Workout", 24.dp, 24.dp, 24f, 24f).apply {
+    path(fill = SolidColor(Color.Black)) {
+        moveTo(2f, 10f); lineTo(4f, 10f); lineTo(4f, 7f); lineTo(7f, 7f); lineTo(7f, 10f)
+        lineTo(17f, 10f); lineTo(17f, 7f); lineTo(20f, 7f); lineTo(20f, 10f); lineTo(22f, 10f)
+        lineTo(22f, 14f); lineTo(20f, 14f); lineTo(20f, 17f); lineTo(17f, 17f); lineTo(17f, 14f)
+        lineTo(7f, 14f); lineTo(7f, 17f); lineTo(4f, 17f); lineTo(4f, 14f); lineTo(2f, 14f); close()
+    }
+}.build()
+
 private val KeyShape = RoundedCornerShape(10.dp)
-internal const val OktoWordmark = "okto notes"
+internal const val OktoWordmark = "Notes"
 internal val OktoNotesWordmarkStyle = TextStyle(fontFamily = JbMono, fontWeight = FontWeight.Bold, fontSize = 20.sp)
 
 /** Объёмная клавиша Okto: тёмная кромка снизу и тонкий блик сверху. pressed — «вдавленная» (активная вкладка). */
@@ -68,17 +83,14 @@ fun KeySurface(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val c = C
-    val base = if (pressed) {
-        modifier.clip(shape).background(bg)
-    } else {
-        modifier
-            .clip(shape)
-            .background(c.keyEdge)
-            .padding(bottom = 2.dp)
-            .clip(shape)
-            .background(bg)
-            .drawBehind { drawRect(c.keyHi, size = Size(size.width, 1.dp.toPx())) }
-    }
+    val depth = animateDpAsState(if (pressed) 0.dp else 2.dp, tween(140), label = "key depth").value
+    val base = modifier
+        .clip(shape)
+        .background(c.keyEdge)
+        .padding(bottom = depth)
+        .clip(shape)
+        .background(bg)
+        .drawBehind { if (!pressed) drawRect(c.keyHi, size = Size(size.width, 1.dp.toPx())) }
     Box(
         base.then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center,
@@ -97,32 +109,15 @@ fun Btn(
 ) {
     val t = T
     val c = t.c
-    if (t.okto) {
-        val fg = if (primary) c.onPrimary else c.keyInk
-        KeySurface(onClick, modifier.height(height), bg = if (primary) c.primary else c.key) {
-            Row(
-                Modifier.padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                icon?.let { Icon(it, null, tint = fg, modifier = Modifier.size(18.dp)) }
-                Text(text.uppercase(), style = t.keyLabel, color = fg)
-            }
-        }
-    } else {
-        val fg = if (primary) c.onPrimary else c.onBg
+    val fg = if (primary) c.onPrimary else c.keyInk
+    KeySurface(onClick, modifier.height(height), bg = if (primary) c.primary else c.key) {
         Row(
-            modifier
-                .height(height)
-                .clip(RoundedCornerShape(if (primary) 20.dp else 16.dp))
-                .background(if (primary) c.primary else c.surfaceHi)
-                .clickable(onClick = onClick)
-                .padding(horizontal = 18.dp),
+            Modifier.padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            icon?.let { Icon(it, null, tint = fg, modifier = Modifier.size(20.dp)) }
-            Text(text, color = fg, fontFamily = Nunito, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+            icon?.let { Icon(it, null, tint = fg, modifier = Modifier.size(18.dp)) }
+            Text(text.uppercase(), style = t.keyLabel, color = fg)
         }
     }
 }
@@ -138,21 +133,8 @@ fun IconBtn(
 ) {
     val t = T
     val c = t.c
-    if (t.okto) {
-        KeySurface(onClick, modifier.size(44.dp), bg = bg ?: c.key) {
-            Icon(icon, contentDescription, tint = tint ?: c.keyInk, modifier = Modifier.size(20.dp))
-        }
-    } else {
-        Box(
-            modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(bg ?: c.surfaceHi)
-                .clickable(onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription, tint = tint ?: c.onBg, modifier = Modifier.size(22.dp))
-        }
+    KeySurface(onClick, modifier.size(44.dp), bg = bg ?: c.key) {
+        Icon(icon, contentDescription, tint = tint ?: c.keyInk, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -160,48 +142,32 @@ fun IconBtn(
 fun Chip(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val t = T
     val c = t.c
-    if (t.okto) {
-        KeySurface(onClick, modifier.height(36.dp), bg = if (selected) c.primary else c.key) {
-            Text(
-                text.uppercase(), style = t.keyLabel, color = if (selected) c.onPrimary else c.keyInk,
-                modifier = Modifier.padding(horizontal = 14.dp),
-            )
-        }
-    } else {
-        val shape = RoundedCornerShape(12.dp)
-        Row(
-            modifier
-                .height(36.dp)
-                .clip(shape)
-                .then(if (selected) Modifier.background(c.container) else Modifier.border(1.dp, c.outline, shape))
-                .clickable(onClick = onClick)
-                .padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            if (selected) Icon(Icons.Filled.Check, null, tint = c.onContainer, modifier = Modifier.size(16.dp))
-            Text(
-                text, fontFamily = Nunito, fontSize = 14.sp,
-                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold,
-                color = if (selected) c.onContainer else c.muted,
-            )
-        }
+    KeySurface(onClick, modifier.height(36.dp), bg = if (selected) c.primary else c.key) {
+        Text(
+            text.uppercase(), style = t.keyLabel, color = if (selected) c.onPrimary else c.keyInk,
+            modifier = Modifier.padding(horizontal = 14.dp),
+        )
     }
 }
 
 /** Панель-«колодец»: в Okto — утопленное тёмное табло, в цветной теме — пастельная карточка. */
 @Composable
-fun Well(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+fun Well(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val t = T
     val c = t.c
-    val shape = RoundedCornerShape(if (t.okto) 12.dp else 28.dp)
+    val shape = RoundedCornerShape(12.dp)
     Column(
         modifier
             .clip(shape)
             .background(c.well)
-            .then(if (t.okto) Modifier.border(1.dp, c.wellEdge, shape) else Modifier)
+            .border(1.dp, c.wellEdge, shape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(if (t.okto) PaddingValues(horizontal = 14.dp, vertical = 12.dp) else PaddingValues(horizontal = 20.dp, vertical = 18.dp)),
+            .padding(contentPadding),
         content = content,
     )
 }
@@ -211,14 +177,9 @@ fun WellLabel(left: String, right: String? = null) {
     val t = T
     val c = t.c
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        if (t.okto) {
-            val st = TextStyle(fontFamily = JbMono, fontSize = 10.sp, letterSpacing = 1.4.sp, color = c.wellDim)
-            Text(left.uppercase(), style = st, modifier = Modifier.weight(1f))
-            right?.let { Text(it.uppercase(), style = st) }
-        } else {
-            Text(left, fontFamily = Nunito, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = c.wellInk, modifier = Modifier.weight(1f))
-            right?.let { Text(it, fontFamily = Nunito, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.primary) }
-        }
+        val st = TextStyle(fontFamily = JbMono, fontSize = 10.sp, letterSpacing = 1.4.sp, color = c.wellDim)
+        Text(left.uppercase(), style = st, modifier = Modifier.weight(1f))
+        right?.let { Text(it.uppercase(), style = st) }
     }
 }
 
@@ -227,14 +188,10 @@ fun WellLabel(left: String, right: String? = null) {
 fun BigDigits(value: String, size: TextUnit = 44.sp) {
     val t = T
     val c = t.c
-    if (t.okto) {
-        val st = TextStyle(fontFamily = JbMono, fontSize = size, fontWeight = FontWeight.Bold, lineHeight = size)
-        Box {
-            Text(value.map { if (it.isDigit()) '8' else it }.joinToString(""), style = st, color = c.wellGhost)
-            Text(value, style = st, color = c.wellInk)
-        }
-    } else {
-        Text(value, fontFamily = Nunito, fontWeight = FontWeight.Black, fontSize = size, lineHeight = size, color = c.wellInk)
+    val st = TextStyle(fontFamily = CounterDigits, fontSize = size, fontWeight = FontWeight.Bold, lineHeight = size)
+    Box {
+        Text(value.map { if (it.isDigit() && it != '0') '8' else it }.joinToString(""), style = st, color = c.wellGhost)
+        Text(value, style = st, color = c.wellInk)
     }
 }
 
@@ -248,14 +205,14 @@ fun SearchField(
 ) {
     val t = T
     val c = t.c
-    val shape = if (t.okto) RoundedCornerShape(10.dp) else RoundedCornerShape(28.dp)
+    val shape = RoundedCornerShape(10.dp)
     Row(
         modifier
-            .height(if (t.okto) 46.dp else 56.dp)
+            .height(46.dp)
             .clip(shape)
-            .background(if (t.okto) c.surface else c.surfaceHi)
-            .then(if (t.okto) Modifier.border(1.dp, c.outline, shape) else Modifier)
-            .padding(horizontal = if (t.okto) 14.dp else 20.dp),
+            .background(c.surface)
+            .border(1.dp, c.outline, shape)
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Filled.Search, null, tint = c.muted, modifier = Modifier.size(20.dp))
@@ -309,103 +266,54 @@ fun OktoHeader(searchAction: @Composable () -> Unit = {}, onSettings: () -> Unit
 
 /** Нижняя навигация. В Okto — ряд клавиш с широкой «НОВАЯ», в цветной — панель с индикатором. */
 @Composable
-fun NavBar(tab: Tab, onTab: (Tab) -> Unit, onAdd: () -> Unit, modifier: Modifier = Modifier) {
+fun NavBar(tab: Tab, onTab: (Tab) -> Unit, onAdd: () -> Unit, showLabels: Boolean, order: List<DockItem>, modifier: Modifier = Modifier) {
     val t = T
     val c = t.c
-    if (t.okto) {
-        Surface(
-            modifier
-                .fillMaxWidth()
-                .padding(start = 10.dp, end = 10.dp, bottom = 4.dp),
-            shape = RoundedCornerShape(18.dp),
-            color = c.bg,
-            border = BorderStroke(1.dp, c.outline),
-            shadowElevation = 6.dp,
-        ) {
-            Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                OktoNavKey(S.notes, Icons.AutoMirrored.Filled.List, tab == Tab.NOTES, Modifier.weight(1f)) { onTab(Tab.NOTES) }
-                OktoNavKey(S.diary, Icons.Filled.DateRange, tab == Tab.DIARY, Modifier.weight(1f)) { onTab(Tab.DIARY) }
-                KeySurface(onAdd, Modifier.weight(2f).height(52.dp), bg = c.primary) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Filled.Add, null, tint = c.onPrimary, modifier = Modifier.size(22.dp))
-                        Text((if (tab == Tab.NOTES) S.newNote else S.newEntry).uppercase(), style = t.keyLabel.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold), color = c.onPrimary)
+    Surface(
+        modifier
+            .fillMaxWidth()
+            .padding(start = 10.dp, end = 10.dp, bottom = 4.dp),
+        shape = RoundedCornerShape(18.dp),
+        color = c.bg,
+        border = BorderStroke(1.dp, c.outline),
+        shadowElevation = 6.dp,
+    ) {
+        Row(Modifier.padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            order.forEach { item ->
+                when (item) {
+                    DockItem.NOTES -> OktoNavKey(S.notes, Icons.AutoMirrored.Filled.List, tab == Tab.NOTES, showLabels, Modifier.weight(1f)) { onTab(Tab.NOTES) }
+                    DockItem.DIARY -> OktoNavKey(S.diary, Icons.Filled.DateRange, tab == Tab.DIARY, showLabels, Modifier.weight(1f)) { onTab(Tab.DIARY) }
+                    DockItem.WORKOUTS -> OktoNavKey(if (S.locale.language == "ru") "Зал" else "Gym", WorkoutIcon, tab == Tab.WORKOUTS, showLabels, Modifier.weight(1f)) { onTab(Tab.WORKOUTS) }
+                    DockItem.ADD -> {
+                        val addLabel = when (tab) { Tab.NOTES -> S.newNote; Tab.DIARY -> S.newEntry; Tab.WORKOUTS -> if (S.locale.language == "ru") "Новая" else "New" }
+                        KeySurface(onAdd, Modifier.weight(1.3f).height(52.dp).then(if (!showLabels) Modifier.semantics { contentDescription = addLabel } else Modifier), bg = c.primary) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Icon(Icons.Filled.Add, null, tint = c.onPrimary, modifier = Modifier.size(22.dp))
+                                if (showLabels) Text(addLabel.uppercase(), style = t.keyLabel.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold), color = c.onPrimary)
+                            }
+                        }
                     }
                 }
             }
         }
-    } else {
-        Row(
-            modifier
-                .fillMaxWidth()
-                .background(androidx.compose.ui.graphics.lerp(c.bg, c.primary, 0.05f))
-                .height(80.dp),
-            horizontalArrangement = Arrangement.SpaceAround,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TonalNavItem(S.notes, Icons.AutoMirrored.Filled.List, tab == Tab.NOTES) { onTab(Tab.NOTES) }
-            TonalNavItem(S.diary, Icons.Filled.DateRange, tab == Tab.DIARY) { onTab(Tab.DIARY) }
-        }
     }
 }
 
 @Composable
-private fun OktoNavKey(label: String, icon: ImageVector, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun OktoNavKey(label: String, icon: ImageVector, selected: Boolean, showLabels: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val t = T
     val c = t.c
-    KeySurface(onClick, modifier.height(52.dp), bg = if (selected) c.surface else c.key, pressed = selected) {
+    val animatedBg = animateColorAsState(if (selected) c.surface else c.key, tween(140), label = "nav color").value
+    val animatedInk = animateColorAsState(if (selected) c.onBg else c.muted, tween(140), label = "nav ink").value
+    KeySurface(onClick, modifier.height(52.dp).then(if (!showLabels) Modifier.semantics { contentDescription = label } else Modifier), bg = animatedBg, pressed = selected) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(icon, null, tint = if (selected) c.onBg else c.muted, modifier = Modifier.size(20.dp))
-            Text(
+            Icon(icon, null, tint = animatedInk, modifier = Modifier.size(20.dp))
+            if (showLabels) Text(
                 label.uppercase(),
                 style = t.keyLabel.copy(fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, letterSpacing = 0.8.sp),
-                color = if (selected) c.onBg else c.muted,
+                color = animatedInk,
             )
         }
-    }
-}
-
-@Composable
-private fun TonalNavItem(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
-    val c = C
-    Column(
-        Modifier
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            Modifier
-                .size(width = 64.dp, height = 32.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(if (selected) c.container else Color.Transparent),
-            contentAlignment = Alignment.Center,
-        ) { Icon(icon, null, tint = if (selected) c.onContainer else c.muted, modifier = Modifier.size(22.dp)) }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            label, fontFamily = Nunito, fontSize = 13.sp,
-            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold,
-            color = if (selected) c.onBg else c.muted,
-        )
-    }
-}
-
-/** Большая кнопка «Новая» цветной темы. */
-@Composable
-fun ExtendedFab(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val c = C
-    Row(
-        modifier
-            .height(64.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(c.primary)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 22.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Filled.Add, null, tint = c.onPrimary, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(text, fontFamily = Nunito, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = c.onPrimary)
     }
 }
 
@@ -413,43 +321,24 @@ fun ExtendedFab(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
 fun UndoBar(onUndo: () -> Unit, modifier: Modifier = Modifier) {
     val t = T
     val c = t.c
-    if (t.okto) {
-        Row(
-            modifier
-                .clip(KeyShape)
-                .background(c.well)
-                .border(1.dp, c.outline, KeyShape)
-                .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(S.entryDeleted.uppercase(), style = t.keyLabel, color = c.wellInk)
-            Spacer(Modifier.width(14.dp))
-            KeySurface(onUndo, Modifier.height(36.dp), bg = c.primary) {
-                Text(S.undo.uppercase(), style = t.keyLabel, color = c.onPrimary, modifier = Modifier.padding(horizontal = 12.dp))
-            }
-        }
-    } else {
-        Row(
-            modifier
-                .clip(RoundedCornerShape(16.dp))
-                .background(c.onBg)
-                .padding(start = 18.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(S.entryDeleted, color = c.bg, fontFamily = Nunito, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Spacer(Modifier.width(8.dp))
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(onClick = onUndo)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-            ) { Text(S.undo, color = c.container, fontFamily = Nunito, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp) }
+    Row(
+        modifier
+            .clip(KeyShape)
+            .background(c.well)
+            .border(1.dp, c.outline, KeyShape)
+            .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(S.entryDeleted.uppercase(), style = t.keyLabel, color = c.wellInk)
+        Spacer(Modifier.width(14.dp))
+        KeySurface(onUndo, Modifier.height(36.dp), bg = c.primary) {
+            Text(S.undo.uppercase(), style = t.keyLabel, color = c.onPrimary, modifier = Modifier.padding(horizontal = 12.dp))
         }
     }
 }
 
 @Composable
-fun EmptyState(emoji: String, title: String, text: String, modifier: Modifier = Modifier) {
+fun EmptyState(title: String, text: String, modifier: Modifier = Modifier, showTitle: Boolean = true) {
     val t = T
     val c = t.c
     Column(
@@ -458,19 +347,11 @@ fun EmptyState(emoji: String, title: String, text: String, modifier: Modifier = 
             .padding(vertical = 40.dp, horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (t.okto) {
-            Text(S.emptyMark, fontFamily = JbMono, fontSize = 13.sp, letterSpacing = 2.sp, color = c.muted)
-        } else {
-            Box(
-                Modifier
-                    .size(80.dp)
-                    .clip(CircleShape)
-                    .background(c.surfaceHi),
-                contentAlignment = Alignment.Center,
-            ) { Text(emoji, fontSize = 36.sp) }
+        Text(S.emptyMark, fontFamily = JbMono, fontSize = 13.sp, letterSpacing = 2.sp, color = c.muted)
+        if (showTitle) {
+            Spacer(Modifier.height(14.dp))
+            Text(title, style = t.cardTitle, color = c.onBg)
         }
-        Spacer(Modifier.height(14.dp))
-        Text(title, style = t.cardTitle, color = c.onBg)
         Spacer(Modifier.height(6.dp))
         Text(text, style = t.bodyText, color = c.muted, textAlign = TextAlign.Center)
     }
@@ -479,11 +360,7 @@ fun EmptyState(emoji: String, title: String, text: String, modifier: Modifier = 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     val t = T
-    if (t.okto) {
-        Text(text.uppercase(), fontFamily = JbMono, fontSize = 11.sp, letterSpacing = 1.6.sp, color = t.c.muted, modifier = modifier)
-    } else {
-        Text(text, fontFamily = Nunito, fontSize = 18.sp, fontWeight = FontWeight.Black, color = t.c.onBg, modifier = modifier)
-    }
+    Text(text.uppercase(), fontFamily = JbMono, fontSize = 11.sp, letterSpacing = 1.6.sp, color = t.c.muted, modifier = modifier)
 }
 
 /** Заголовок экрана: приветствие/название + дата. */
@@ -496,7 +373,7 @@ fun ScreenTitle(title: String, subtitle: String, modifier: Modifier = Modifier, 
             Spacer(Modifier.height(2.dp))
             Text(
                 subtitle,
-                style = if (t.okto) TextStyle(fontFamily = JbMono, fontSize = 13.sp) else TextStyle(fontFamily = Nunito, fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                style = TextStyle(fontFamily = JbMono, fontSize = 13.sp),
                 color = t.c.muted,
             )
         }

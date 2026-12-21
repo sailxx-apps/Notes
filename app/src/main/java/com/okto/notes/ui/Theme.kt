@@ -3,6 +3,7 @@
 package com.okto.notes.ui
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -35,9 +36,9 @@ private fun variable(res: Int, vararg weights: Int) = FontFamily(
     weights.map { Font(res, FontWeight(it), variationSettings = FontVariation.Settings(FontVariation.weight(it))) },
 )
 
-val Nunito = variable(R.font.nunito, 400, 500, 600, 700, 800, 900)
 val Golos = variable(R.font.golos, 400, 500, 600, 700, 800)
 val JbMono = variable(R.font.jbmono, 400, 500, 600, 700, 800)
+val CounterDigits = FontFamily(Font(R.font.notes_counter, FontWeight.Bold))
 
 // ---------- Палитра ----------
 
@@ -75,7 +76,7 @@ fun hsl(h: Float, s: Float, l: Float, a: Float = 1f): Color {
     return Color(argb).copy(alpha = a)
 }
 
-/** «Okto» — графитовая тема по мотивам sailxx.github.io/Okto. */
+/** «Okto» — графитовая тема по мотивам sailxx-apps.github.io/Okto. */
 val OktoPalette = Palette(
     dark = true,
     bg = Color(0xFF141414), onBg = Color(0xFFEDEDED), muted = Color(0xFF8E8E8E),
@@ -112,8 +113,6 @@ val NoteHues = listOf(147f, 337f, 259f, 25f, 48f, 205f)
 
 @Immutable
 class AppTheme(val c: Palette) {
-    /** Раскладка одна — Okto (табло и клавиши); флаг оставлен для общих компонентов. */
-    val okto: Boolean get() = true
     val font: FontFamily get() = Golos
 
     /** Цвет метки (кружок в выборе цвета). 0 — без метки. */
@@ -122,44 +121,34 @@ class AppTheme(val c: Palette) {
 
     fun note(i: Int): NoteColors {
         if (i <= 0 || i > NoteHues.size) {
-            return NoteColors(c.surface, c.onBg, c.muted, if (okto) c.outline else Color.Transparent)
+            return NoteColors(c.surface, c.onBg, c.muted, c.outline)
         }
         val h = NoteHues[i - 1]
-        return when {
-            okto -> {
-                if (c.dark) {
-                    NoteColors(hsl(h, 0.48f, 0.17f), c.onBg, lerp(c.muted, c.onBg, 0.30f), hsl(h, 0.46f, 0.34f))
-                } else {
-                    NoteColors(hsl(h, 0.93f, 0.93f), c.onBg, c.muted, hsl(h, 0.78f, 0.83f))
-                }
-            }
-            c.dark -> NoteColors(hsl(h, 0.30f, 0.22f), hsl(h, 0.70f, 0.90f), hsl(h, 0.35f, 0.74f), Color.Transparent)
-            else -> NoteColors(hsl(h, 0.75f, 0.90f), hsl(h, 0.55f, 0.16f), hsl(h, 0.30f, 0.34f), Color.Transparent)
+        return if (c.dark) {
+            NoteColors(hsl(h, 0.48f, 0.17f), c.onBg, lerp(c.muted, c.onBg, 0.30f), hsl(h, 0.46f, 0.34f))
+        } else {
+            NoteColors(hsl(h, 0.93f, 0.93f), c.onBg, c.muted, hsl(h, 0.78f, 0.83f))
         }
     }
 
     // Типографика
     val h1: TextStyle
-        get() = if (okto) TextStyle(fontFamily = Golos, fontSize = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.14).sp, lineHeight = 42.sp, color = c.onBg)
-        else TextStyle(fontFamily = Nunito, fontSize = 32.sp, fontWeight = FontWeight.Black, letterSpacing = (-0.5).sp, lineHeight = 38.sp, color = c.onBg)
+        get() = TextStyle(fontFamily = Golos, fontSize = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.14).sp, lineHeight = 42.sp, color = c.onBg)
 
     val cardTitle: TextStyle
-        get() = if (okto) TextStyle(fontFamily = Golos, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, lineHeight = 21.sp)
-        else TextStyle(fontFamily = Nunito, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 22.sp)
+        get() = TextStyle(fontFamily = Golos, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, lineHeight = 21.sp)
 
     val bodyText: TextStyle
-        get() = if (okto) TextStyle(fontFamily = Golos, fontSize = 14.sp, lineHeight = 20.sp)
-        else TextStyle(fontFamily = Nunito, fontSize = 14.sp, fontWeight = FontWeight.Medium, lineHeight = 20.sp)
+        get() = TextStyle(fontFamily = Golos, fontSize = 14.sp, lineHeight = 20.sp)
 
     /** Мелкие подписи: в Okto — моно заглавными, в цветной — жирный Nunito. */
     val caption: TextStyle
-        get() = if (okto) TextStyle(fontFamily = JbMono, fontSize = 12.sp, letterSpacing = 0.6.sp)
-        else TextStyle(fontFamily = Nunito, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        get() = TextStyle(fontFamily = JbMono, fontSize = 12.sp, letterSpacing = 0.6.sp)
 
     val keyLabel: TextStyle
-        get() = TextStyle(fontFamily = JbMono, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
+        get() = TextStyle(fontFamily = JbMono, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp, color = c.onBg)
 
-    fun cap(s: String) = if (okto) s.uppercase() else s
+    fun cap(s: String) = s.uppercase()
 }
 
 val LocalAppTheme = staticCompositionLocalOf { AppTheme(OktoPalette) }
@@ -177,13 +166,15 @@ fun buildTheme(dark: Boolean): AppTheme = AppTheme(if (dark) OktoPalette else Ok
 fun OktoTheme(theme: AppTheme, strings: Strings, content: @Composable () -> Unit) {
     val c = theme.c
     val scheme = if (c.dark) {
-        darkColorScheme(primary = c.primary, onPrimary = c.onPrimary, background = c.bg, onBackground = c.onBg, surface = c.surface, onSurface = c.onBg, surfaceVariant = c.surfaceHi, outline = c.outline)
+        darkColorScheme(primary = c.primary, onPrimary = c.onPrimary, background = c.bg, onBackground = c.onBg, surface = c.surface, onSurface = c.onBg, surfaceVariant = c.surfaceHi, onSurfaceVariant = c.onBg, surfaceContainerHigh = c.surfaceHi, outline = c.outline)
     } else {
-        lightColorScheme(primary = c.primary, onPrimary = c.onPrimary, background = c.bg, onBackground = c.onBg, surface = c.surface, onSurface = c.onBg, surfaceVariant = c.surfaceHi, outline = c.outline)
+        lightColorScheme(primary = c.primary, onPrimary = c.onPrimary, background = c.bg, onBackground = c.onBg, surface = c.surface, onSurface = c.onBg, surfaceVariant = c.surfaceHi, onSurfaceVariant = c.onBg, surfaceContainerHigh = c.surfaceHi, outline = c.outline)
     }
     CompositionLocalProvider(LocalAppTheme provides theme, LocalStrings provides strings) {
         MaterialTheme(colorScheme = scheme) {
-            ProvideTextStyle(TextStyle(fontFamily = theme.font, color = c.onBg), content)
+            CompositionLocalProvider(LocalContentColor provides c.onBg) {
+                ProvideTextStyle(TextStyle(fontFamily = theme.font, color = c.onBg), content)
+            }
         }
     }
 }

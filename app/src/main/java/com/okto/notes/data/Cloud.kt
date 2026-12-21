@@ -1,6 +1,7 @@
 package com.okto.notes.data
 
 import android.content.Context
+import android.util.AtomicFile
 import com.okto.notes.BuildConfig
 import org.json.JSONArray
 import org.json.JSONObject
@@ -91,7 +92,7 @@ object NoteSync {
             val next: Entry? = when {
                 r == null -> { uploads += e1; e1 }
                 r.deleted -> if (e1.updatedAt > r.updatedAt) { uploads += e1; e1 } else null
-                r.updatedAt > e1.updatedAt -> fromRemote(r, e1.id)
+                r.updatedAt > e1.updatedAt -> fromRemote(r, e1.id).copy(attachments = e1.attachments)
                 r.updatedAt < e1.updatedAt -> { uploads += e1; e1 }
                 else -> e1
             }
@@ -122,6 +123,7 @@ object NoteSync {
 /** Вход и снимок состояния синхронизации; лежит в filesDir/cloud.json рядом с заметками. */
 class CloudState(context: Context) {
     private val file = File(context.filesDir, "cloud.json")
+    private val atomic = AtomicFile(file)
 
     var uid = ""
     var email = ""
@@ -134,26 +136,29 @@ class CloudState(context: Context) {
 
     init {
         runCatching {
-            if (file.exists()) {
-                val j = JSONObject(file.readText())
-                uid = j.optString("uid"); email = j.optString("email"); name = j.optString("name")
-                refreshToken = j.optString("refreshToken"); lastSync = j.optLong("lastSync")
-                known = j.optJSONArray("known")?.let { a -> List(a.length()) { a.getString(it) }.toSet() } ?: emptySet()
-            }
+            val j = JSONObject(atomic.readFully().toString(Charsets.UTF_8))
+            uid = j.optString("uid"); email = j.optString("email"); name = j.optString("name")
+            refreshToken = j.optString("refreshToken"); lastSync = j.optLong("lastSync")
+            known = j.optJSONArray("known")?.let { a -> List(a.length()) { a.getString(it) }.toSet() } ?: emptySet()
         }
     }
 
     fun save() {
         val j = JSONObject().put("uid", uid).put("email", email).put("name", name)
             .put("refreshToken", refreshToken).put("lastSync", lastSync).put("known", JSONArray(known.toList()))
-        val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeText(j.toString())
-        if (!tmp.renameTo(file)) { file.delete(); tmp.renameTo(file) }
+        val stream = atomic.startWrite()
+        try {
+            stream.write(j.toString().toByteArray(Charsets.UTF_8))
+            atomic.finishWrite(stream)
+        } catch (e: Exception) {
+            atomic.failWrite(stream)
+            throw e
+        }
     }
 
     fun clear() {
         uid = ""; email = ""; name = ""; refreshToken = ""; lastSync = 0; known = emptySet()
-        file.delete()
+        atomic.delete()
     }
 }
 

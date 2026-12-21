@@ -1,6 +1,5 @@
 package com.okto.notes.ui
 
-import androidx.compose.animation.animateColorAsState
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -67,7 +66,6 @@ import androidx.compose.ui.unit.sp
 import com.okto.notes.OktoViewModel
 import com.okto.notes.data.Entry
 import com.okto.notes.data.EntryType
-import com.okto.notes.data.Moods
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -80,6 +78,19 @@ private fun TextFieldValue.insertLine(prefix: String): TextFieldValue {
     return TextFieldValue(text.replaceRange(start, selection.max, ins), TextRange(start + ins.length))
 }
 
+private fun countWords(text: String): Int {
+    var count = 0
+    var inWord = false
+    for (character in text) {
+        if (character.isWhitespace()) inWord = false
+        else if (!inWord) {
+            count++
+            inWord = true
+        }
+    }
+    return count
+}
+
 private fun TextFieldValue.insert(s: String): TextFieldValue {
     val start = selection.min
     return TextFieldValue(text.replaceRange(start, selection.max, s), TextRange(start + s.length))
@@ -90,10 +101,7 @@ fun EditorScreen(entry: Entry, vm: OktoViewModel) {
     val t = T
     val c = t.c
     val isDiary = entry.type == EntryType.DIARY
-    val compact = t.okto
-    val nc = if (isDiary || t.okto) NoteColors(c.bg, c.onBg, c.muted, Color.Transparent) else t.note(entry.color).let { if (entry.color == 0) it.copy(bg = c.bg) else it }
-    val bg by animateColorAsState(nc.bg, label = "bg")
-    val chipBg = if (!t.okto && !isDiary && entry.color != 0) nc.fg.copy(alpha = 0.08f) else null
+    val nc = NoteColors(c.bg, c.onBg, c.muted, Color.Transparent)
 
     var body by remember(entry.id) { mutableStateOf(TextFieldValue(entry.body)) }
     fun setBody(v: TextFieldValue) {
@@ -115,65 +123,26 @@ fun EditorScreen(entry: Entry, vm: OktoViewModel) {
     Column(
         Modifier
             .fillMaxSize()
-            .background(bg)
+            .background(c.bg)
             .statusBarsPadding()
             .imePadding(),
     ) {
-        if (compact) {
-            OktoEditorHeader(entry, isDiary, vm)
-        } else Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            IconBtn(Icons.AutoMirrored.Filled.ArrowBack, S.back, vm::closeEditor, bg = chipBg, tint = nc.fg)
-            Spacer(Modifier.weight(1f))
-            if (!isDiary) {
-                IconBtn(
-                    Icons.Filled.Star, S.favorites, { vm.edit { it.copy(pinned = !it.pinned) } },
-                    bg = chipBg,
-                    tint = if (entry.pinned) (if (entry.color == 0) c.primary else nc.fg) else nc.fg.copy(alpha = 0.35f),
-                )
-            }
-            IconBtn(Icons.Filled.Delete, S.delete, { vm.delete(entry) }, bg = chipBg, tint = nc.fg)
-            Btn(S.done, vm::closeEditor, primary = true)
-        }
+        OktoEditorHeader(entry, isDiary, vm)
 
         Column(
             Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = if (t.okto) 16.dp else 24.dp),
+                .padding(horizontal = 16.dp),
         ) {
             if (isDiary) {
                 val selectMood = { mood: Int -> vm.edit { it.copy(mood = if (it.mood == mood) -1 else mood) } }
-                if (compact) {
-                    DiaryEditorMood(entry.mood, selectMood)
-                    Spacer(Modifier.height(10.dp))
-                } else {
-                    Text(entry.date.weekday(), fontFamily = Nunito, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = c.primary)
-                    Text(entry.date.dayMonth(), style = t.h1)
-                    Spacer(Modifier.height(14.dp))
-                    TonalMoodPicker(entry.mood, selectMood)
-                    Spacer(Modifier.height(18.dp))
-                }
-            } else if (!compact) {
-                TagPicker(entry.color) { i -> vm.edit { it.copy(color = i) } }
-                Spacer(Modifier.height(16.dp))
+                DiaryEditorMood(entry.mood, selectMood)
+                Spacer(Modifier.height(10.dp))
             }
 
-            val titleStyle = if (t.okto) {
-                TextStyle(fontFamily = Golos, fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.9).sp, lineHeight = 34.sp, color = nc.fg)
-            } else {
-                TextStyle(fontFamily = Nunito, fontSize = 28.sp, fontWeight = FontWeight.Black, letterSpacing = (-0.5).sp, lineHeight = 34.sp, color = nc.fg)
-            }
-            val bodyStyle = if (t.okto) {
-                TextStyle(fontFamily = Golos, fontSize = 17.sp, lineHeight = 27.sp, color = nc.fg.copy(alpha = 0.88f))
-            } else {
-                TextStyle(fontFamily = Nunito, fontSize = 17.sp, fontWeight = FontWeight.Medium, lineHeight = 26.sp, color = nc.fg)
-            }
+            val titleStyle = TextStyle(fontFamily = Golos, fontSize = 30.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.9).sp, lineHeight = 34.sp, color = nc.fg)
+            val bodyStyle = TextStyle(fontFamily = Golos, fontSize = 17.sp, lineHeight = 27.sp, color = nc.fg.copy(alpha = 0.88f))
             Field(
                 value = entry.title,
                 onValueChange = { s -> vm.edit { it.copy(title = s) } },
@@ -181,7 +150,7 @@ fun EditorScreen(entry: Entry, vm: OktoViewModel) {
                 style = titleStyle, placeholderColor = nc.muted, cursor = c.primary,
                 modifier = Modifier.focusRequester(titleFocus),
             )
-            Spacer(Modifier.height(if (compact) 6.dp else 12.dp))
+            Spacer(Modifier.height(6.dp))
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -207,39 +176,31 @@ fun EditorScreen(entry: Entry, vm: OktoViewModel) {
         }
 
         // Статус и панель вставки
-        val words = (entry.title + " " + body.text).split(Regex("\\s+")).count { it.isNotBlank() }
+        val words = remember(entry.title, body.text) { countWords(entry.title) + countWords(body.text) }
         val saved = Instant.ofEpochMilli(entry.updatedAt).atZone(ZoneId.systemDefault()).toLocalDateTime().hhmm()
         val insertList = { setBody(body.insertLine("• ")) }
         val insertTask = { setBody(body.insertLine("☐ ")) }
         val insertTime = { setBody(body.insert(LocalDateTime.now().hhmm() + " ")) }
         val attachPhoto = { pickPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
         val attachFile = { pickFiles.launch(arrayOf("*/*")) }
-        val toolbarGap = if (compact) 4.dp else 10.dp
+        val toolbarGap = 4.dp
         Column(
             Modifier.padding(horizontal = 16.dp, vertical = toolbarGap),
             verticalArrangement = Arrangement.spacedBy(toolbarGap),
         ) {
-            if (!compact || !entry.isBlank) {
+            if (!entry.isBlank) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-                    val st = if (t.okto) TextStyle(fontFamily = JbMono, fontSize = 11.sp, letterSpacing = 1.sp) else TextStyle(fontFamily = Nunito, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Text(t.cap(S.saved(saved)), style = st, color = nc.muted, modifier = Modifier.weight(1f))
+                    val st = TextStyle(fontFamily = JbMono, fontSize = 11.sp, letterSpacing = 1.sp)
+                    Text(t.cap(if (vm.saveFailed) S.saveFailed else S.saved(saved)), style = st, color = if (vm.saveFailed) c.danger else nc.muted, modifier = Modifier.weight(1f))
                     Text(t.cap(S.words(words)), style = st, color = nc.muted)
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 8.dp)) {
-                ToolKey(S.toolList, Modifier.weight(1f), chipBg, compact, insertList)
-                ToolKey(S.toolTask, Modifier.weight(1f), chipBg, compact, insertTask)
-                ToolKey(S.toolTime, Modifier.weight(1f), chipBg, compact, insertTime)
-                if (compact) {
-                    ToolKey(S.toolPhoto, Modifier.weight(1f), chipBg, compact, attachPhoto)
-                    ToolKey(S.toolFile, Modifier.weight(1f), chipBg, compact, attachFile)
-                }
-            }
-            if (!compact) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ToolKey(S.toolPhoto, Modifier.weight(1f), chipBg, onClick = attachPhoto)
-                    ToolKey(S.toolFile, Modifier.weight(1f), chipBg, onClick = attachFile)
-                }
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                ToolKey(S.toolList, Modifier.weight(1f), insertList)
+                ToolKey(S.toolTask, Modifier.weight(1f), insertTask)
+                ToolKey(S.toolTime, Modifier.weight(1f), insertTime)
+                ToolKey(S.toolPhoto, Modifier.weight(1f), attachPhoto)
+                ToolKey(S.toolFile, Modifier.weight(1f), attachFile)
             }
         }
     }
@@ -361,29 +322,18 @@ private fun OktoTagDot(color: Int) {
 }
 
 @Composable
-private fun ToolKey(label: String, modifier: Modifier, bg: Color?, compact: Boolean = false, onClick: () -> Unit) {
+private fun ToolKey(label: String, modifier: Modifier, onClick: () -> Unit) {
     val t = T
     val c = t.c
-    if (compact) {
-        Box(
-            modifier.height(48.dp).clip(RoundedCornerShape(7.dp)).clickable(role = Role.Button, onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                label.uppercase(), style = t.keyLabel.copy(fontSize = 11.sp, letterSpacing = 0.4.sp),
-                color = c.keyInk, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 3.dp),
-            )
-        }
-    } else {
-        Box(
-            modifier
-                .height(44.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(bg ?: c.surfaceHi)
-                .clickable(onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) { Text(label, fontFamily = Nunito, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = c.onBg) }
+    Box(
+        modifier.height(48.dp).clip(RoundedCornerShape(7.dp)).clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label.uppercase(), style = t.keyLabel.copy(fontSize = 11.sp, letterSpacing = 0.4.sp),
+            color = c.keyInk, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 3.dp),
+        )
     }
 }
 
@@ -407,52 +357,5 @@ private fun Field(
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth(),
         )
-    }
-}
-
-/** Выбор цвета/метки заметки. */
-@Composable
-private fun TagPicker(selected: Int, onSelect: (Int) -> Unit) {
-    val t = T
-    val c = t.c
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        for (i in 0..NoteHues.size) {
-            val fill = if (t.okto) (if (i == 0) c.wellGhost else t.tag(i)) else t.note(i).bg
-            val active = i == selected
-            val ring = if (t.okto) c.wellInk else c.onBg
-            Box(
-                Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .border(if (active) 2.dp else 1.dp, if (active) ring else c.outline, CircleShape)
-                    .padding(if (active) 5.dp else 0.dp)
-                    .clip(CircleShape)
-                    .background(fill)
-                    .clickable { onSelect(i) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun TonalMoodPicker(selected: Int, onSelect: (Int) -> Unit) {
-    val c = C
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-        Moods.zip(S.moods).forEachIndexed { i, (emoji, label) ->
-            val active = i == selected
-            Column(
-                Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(if (active) c.container else c.surfaceHi)
-                    .clickable { onSelect(i) }
-                    .padding(vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(emoji, fontSize = 24.sp)
-                Spacer(Modifier.height(2.dp))
-                Text(label, fontFamily = Nunito, fontSize = 10.sp, maxLines = 1, fontWeight = FontWeight.Bold, color = if (active) c.onContainer else c.muted)
-            }
-        }
     }
 }

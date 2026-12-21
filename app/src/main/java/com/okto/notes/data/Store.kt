@@ -1,6 +1,7 @@
 package com.okto.notes.data
 
 import android.content.Context
+import android.util.AtomicFile
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -8,15 +9,19 @@ import java.io.File
 /** Хранит все записи в одном JSON-файле во внутренней памяти приложения. */
 class Store(context: Context) {
     private val file = File(context.filesDir, "entries.json")
+    private val atomic = AtomicFile(file)
+    private val corrupt = File(context.filesDir, "entries.corrupt.json")
+    val canCleanupAttachments: Boolean get() = !corrupt.exists()
 
     fun load(): List<Entry> {
-        if (!file.exists()) return emptyList()
         return try {
-            val arr = JSONArray(file.readText())
+            val arr = JSONArray(atomic.readFully().toString(Charsets.UTF_8))
             List(arr.length()) { arr.getJSONObject(it).toEntry() }
+        } catch (_: java.io.FileNotFoundException) {
+            emptyList()
         } catch (e: Exception) {
             // Не теряем данные молча: сохраняем копию повреждённого файла.
-            file.copyTo(File(file.parentFile, "entries.corrupt.json"), overwrite = true)
+            file.copyTo(corrupt, overwrite = true)
             emptyList()
         }
     }
@@ -24,11 +29,13 @@ class Store(context: Context) {
     fun save(entries: List<Entry>) {
         val arr = JSONArray()
         entries.forEach { arr.put(it.toJson()) }
-        val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeText(arr.toString())
-        if (!tmp.renameTo(file)) {
-            file.delete()
-            tmp.renameTo(file)
+        val stream = atomic.startWrite()
+        try {
+            stream.write(arr.toString().toByteArray(Charsets.UTF_8))
+            atomic.finishWrite(stream)
+        } catch (e: Exception) {
+            atomic.failWrite(stream)
+            throw e
         }
     }
 
